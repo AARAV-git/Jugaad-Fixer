@@ -1,0 +1,192 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Jugaad Fixer backend - safe appliance repair guidance (Strands Agents on Bedrock)
+
+Parameters:
+  DefaultModelId:
+    Type: String
+    Default: us.anthropic.claude-sonnet-4-5-20250929-v1:0
+    Description: Bedrock model or inference-profile ID with image input. Enable model access in the Bedrock console first.
+  BedrockRegion:
+    Type: String
+    Default: ''
+    Description: Optional. Region for Bedrock calls if different from the stack region.
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: CORS origin allowed to call the API. Use the frontend URL (https://dxxxx.cloudfront.net) to lock it down.
+  ThrottleRate:
+    Type: Number
+    Default: 10
+    Description: Steady-state requests per second allowed on the whole API (protects Bedrock spend).
+  ThrottleBurst:
+    Type: Number
+    Default: 20
+    Description: Burst requests allowed on the whole API.
+
+Conditions:
+  HasBedrockRegion: !Not [!Equals [!Ref BedrockRegion, '']]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 25
+    MemorySize: 512
+    CodeUri: ./
+    Environment:
+      Variables:
+        APPLIANCES_TABLE: !Ref AppliancesTable
+        SESSIONS_TABLE: !Ref SessionsTable
+        UPLOADS_BUCKET: !Ref UploadsBucket
+        DEFAULT_MODEL_ID: !Ref DefaultModelId
+        BEDROCK_REGION: !If [HasBedrockRegion, !Ref BedrockRegion, !Ref 'AWS::Region']
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+
+Resources:
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireSessionPhotos
+            Status: Enabled
+            Prefix: sessions/
+            ExpirationInDays: 7
+
+  AppliancesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: model_number, AttributeType: S}
+      KeySchema:
+        - {AttributeName: model_number, KeyType: HASH}
+
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: session_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: session_id, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  JugaadApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingRateLimit: !Ref ThrottleRate
+          ThrottlingBurstLimit: !Ref ThrottleBurst
+          MetricsEnabled: true
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,x-api-key'"
+        AllowOrigin: !Sub "'${AllowedOrigin}'"
+      GatewayResponses:      # errors raised by API Gateway itself (429 throttling, 413, ...) still carry CORS headers
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${AllowedOrigin}'"
+
+  IdentifyApplianceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.identify_appliance.lambda_handler
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref UploadsBucket}
+        - DynamoDBReadPolicy: {TableName: !Ref AppliancesTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref SessionsTable}
+        - Statement:
+            - Effect: Allow
+              Action: textract:DetectDocumentText
+              Resource: '*'
+      Events:
+        Identify:
+          Type: Api
+          Properties: {RestApiId: !Ref JugaadApi, Path: /identify, Method: post}
+
+  # Validates the request, stores photos, starts the worker and returns 202 immediately.
+  DiagnoseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.diagnose.lambda_handler
+      Environment:
+        Variables:
+          DIAGNOSE_WORKER_FUNCTION: !Ref DiagnoseWorkerFunction
+      Policies:
+        - S3CrudPolicy: {BucketName: !Ref UploadsBucket}
+        - DynamoDBCrudPolicy: {TableName: !Ref SessionsTable}
+        - LambdaInvokePolicy: {FunctionName: !Ref DiagnoseWorkerFunction}
+      Events:
+        Diagnose:
+          Type: Api
+          Properties: {RestApiId: !Ref JugaadApi, Path: /diagnose, Method: post}
+
+  # Runs vision -> diagnosis -> safety. Not behind API Gateway, so it is not limited to 29 seconds.
+  DiagnoseWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.diagnose_worker.lambda_handler
+      Timeout: 150
+      MemorySize: 1024
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0        # a retry would repeat (and re-bill) the three Bedrock calls
+      Policies:
+        - S3ReadPolicy: {BucketName: !Ref UploadsBucket}
+        - DynamoDBCrudPolicy: {TableName: !Ref SessionsTable}
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource: '*'
+
+  GetSessionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.get_session.lambda_handler
+      Timeout: 10
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref SessionsTable}
+      Events:
+        Session:
+          Type: Api
+          Properties: {RestApiId: !Ref JugaadApi, Path: '/sessions/{session_id}', Method: get}
+
+  GetReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src.handlers.get_report.lambda_handler
+      Timeout: 10
+      Policies:
+        - S3ReadPolicy: {BucketName: !Ref UploadsBucket}
+        - DynamoDBCrudPolicy: {TableName: !Ref SessionsTable}
+      Events:
+        Report:
+          Type: Api
+          Properties: {RestApiId: !Ref JugaadApi, Path: '/report/{session_id}', Method: get}
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${JugaadApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  AppliancesTableName:
+    Value: !Ref AppliancesTable
+  SessionsTableName:
+    Value: !Ref SessionsTable
+  UploadsBucketName:
+    Value: !Ref UploadsBucket
+  DiagnoseWorkerFunctionName:
+    Value: !Ref DiagnoseWorkerFunction

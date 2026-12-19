@@ -1,0 +1,78 @@
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import ScoreMeter from '../components/ScoreMeter';
+import FixSteps from '../components/FixSteps';
+import BlockedNotice from '../components/BlockedNotice';
+import LoadingState from '../components/LoadingState';
+import { useSession } from '../hooks/useSession';
+import { useT } from '../i18n';
+
+export default function ResultPage() {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const { session, sessionId, diagnosis, safety, restoring } = useSession();
+
+  if (restoring) return <div className="page"><LoadingState /></div>;
+  if (!sessionId) return <Navigate to="/identify" replace />;
+  if (!safety || !diagnosis) return <Navigate to="/diagnose" replace />;
+
+  const reportAvailable = session?.reportAvailable !== false;
+  const reportLink = `/report/${encodeURIComponent(sessionId)}`;
+
+  return (
+    <div className="page">
+      {safety.decision === 'block' && (
+        <BlockedNotice reason={safety.reason} sessionId={sessionId} reportAvailable={reportAvailable} />
+      )}
+
+      {safety.decision === 'allow' && (
+        <section className="verdict verdict-allow">
+          <svg className="verdict-mark" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" /><path d="M7.5 12.5l3 3 6-6.5" />
+          </svg>
+          <h1>{t('result.allowTitle')}</h1>
+          <p className="verdict-reason">{safety.reason}</p>
+        </section>
+      )}
+
+      {safety.decision === 'need_more_info' && (
+        <section className="verdict verdict-more">
+          <svg className="verdict-mark" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" /><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.4-1.1.9-1.1 1.7M12 17v.01" />
+          </svg>
+          <h1>{t('result.moreTitle')}</h1>
+          {safety.reason && <p className="verdict-reason">{safety.reason}</p>}
+        </section>
+      )}
+
+      <section className="card">
+        <p className="muted small">{t('result.fault')}</p>
+        <h2 className="fault">{diagnosis.fault}</h2>
+        <div className="meters">
+          <ScoreMeter kind="confidence" label={t('result.confidence')} value={diagnosis.confidence} />
+          <ScoreMeter kind="risk" label={t('result.risk')} value={safety.riskScore} />
+        </div>
+      </section>
+
+      {safety.decision === 'allow' && !!session?.fixSteps?.length && <FixSteps steps={session.fixSteps} />}
+
+      {safety.decision === 'need_more_info' && (
+        <section className="card">
+          <p>{t('result.moreIntro')}</p>
+          <ul className="questions">
+            {(session?.followUpQuestions ?? []).map((q, i) => <li key={i}>{q}</li>)}
+          </ul>
+          <button className="btn btn-primary btn-wide" onClick={() => navigate('/diagnose')}>
+            {t('result.moreCta')}
+          </button>
+        </section>
+      )}
+
+      <div className="actions">
+        {safety.decision !== 'block' && reportAvailable && (
+          <Link className="btn btn-quiet" to={reportLink}>{t('result.reportCta')}</Link>
+        )}
+        <Link className="btn btn-quiet" to="/">{t('common.startOver')}</Link>
+      </div>
+    </div>
+  );
+}

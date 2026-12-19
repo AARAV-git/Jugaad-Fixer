@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "note": "Deterministic rules. A hit here ALWAYS blocks DIY advice, whatever the AI says.",
+  "risk_floor": {"geyser": 0.3},
+  "categories": [
+    {
+      "id": "mains_electricity",
+      "reasons": {
+        "en": "This involves mains electricity (230V), which can cause a fatal shock. Only a licensed technician should work on it.",
+        "hi": "इसमें मेन बिजली (230V) शामिल है, जिससे जानलेवा करंट लग सकता है। इसे केवल लाइसेंसधारी तकनीशियन ही ठीक करें।",
+        "mr": "यामध्ये मेन वीज (230V) आहे, ज्यामुळे जीवघेणा शॉक बसू शकतो. हे फक्त परवानाधारक तंत्रज्ञानेच दुरुस्त करावे."
+      },
+      "keywords": [
+        "electric shock", "shock", "electric current", "current leak", "short circuit", "short-circuit",
+        "spark", "sparking", "exposed wire", "bare wire", "live wire", "wiring", "wire", "mcb", "trip", "tripping",
+        "tripped", "earthing", "earth leakage", "power cord", "frayed", "heating element", "thermostat",
+        "capacitor", "motor winding", "terminal", "circuit board", "pcb",
+        "करंट", "शॉक", "चिंगारी", "तार", "बिजली का झटका", "ठिणग्या", "वायर", "विजेचा झटका", "थर्मोस्टॅट"
+      ]
+    },
+    {
+      "id": "gas",
+      "reasons": {
+        "en": "Gas leaks and burners can cause fire or explosion. Do not attempt a repair; switch off the supply if it is safe to do so and call a technician.",
+        "hi": "गैस रिसाव या बर्नर से आग या विस्फोट हो सकता है। मरम्मत की कोशिश न करें; सुरक्षित हो तो सप्लाई बंद करें और तकनीशियन को बुलाएँ।",
+        "mr": "गॅस गळती किंवा बर्नरमुळे आग किंवा स्फोट होऊ शकतो. दुरुस्तीचा प्रयत्न करू नका; सुरक्षित असल्यास पुरवठा बंद करा आणि तंत्रज्ञांना बोलवा."
+      },
+      "keywords": ["gas", "lpg", "png", "cylinder", "burner", "pilot flame", "गैस", "गॅस", "सिलेंडर", "सिलिंडर"]
+    },
+    {
+      "id": "burning_or_smoke",
+      "reasons": {
+        "en": "A burning smell, smoke or overheating is a fire risk. Switch off at the mains if it is safe and call a technician.",
+        "hi": "जलने की गंध, धुआँ या ज़्यादा गर्म होना आग का खतरा है। सुरक्षित हो तो मेन स्विच बंद करें और तकनीशियन को बुलाएँ।",
+        "mr": "जळका वास, धूर किंवा जास्त गरम होणे म्हणजे आगीचा धोका. सुरक्षित असल्यास मेन स्विच बंद करा आणि तंत्रज्ञांना बोलवा."
+      },
+      "keywords": ["burning smell", "burnt smell", "burning", "burnt", "smoke", "smoking", "overheating", "overheats", "melted", "melting",
+                   "जलने की", "धुआँ", "जळका", "धूर"]
+    },
+    {
+      "id": "pressure_vessel",
+      "appliance_types": ["geyser"],
+      "reasons": {
+        "en": "Pressurised hot-water parts (tank, safety valve) can burst or scald. Leave this to a technician.",
+        "hi": "दबाव वाले गर्म पानी के हिस्से (टैंक, सेफ्टी वाल्व) फट सकते हैं या जला सकते हैं। इसे तकनीशियन पर छोड़ें।",
+        "mr": "दाबाखालील गरम पाण्याचे भाग (टाकी, सेफ्टी व्हॉल्व्ह) फुटू शकतात किंवा भाजू शकतात. हे तंत्रज्ञांवर सोडा."
+      },
+      "keywords": ["pressure valve", "safety valve", "relief valve", "inner tank", "storage tank", "tank", "bulging", "explode", "explosion", "burst", "anode rod"]
+    }
+  ],
+  "forbidden_step_keywords": [
+    "wiring", "wire", "terminal", "heating element", "thermostat", "capacitor", "gas", "burner",
+    "open the motor", "remove the back panel", "live"
+  ]
+}

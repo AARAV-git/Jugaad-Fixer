@@ -1,0 +1,3 @@
+{"model": "AW-15V", "brand": "AquaWarm", "appliance_type": "geyser", "manual_file": "geyser.md",
+ "specs": {"capacity_l": 15, "power_w": 2000, "voltage": "230V", "type": "storage, vertical"},
+ "typical_service_cost_inr": [400, 1200]}

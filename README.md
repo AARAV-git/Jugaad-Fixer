@@ -1,0 +1,220 @@
+<p align="center">
+  <img src="jugaad-fixer-backend/docs/icon.png" width="120" alt="Jugaad Fixer logo">
+</p>
+
+<h1 align="center">Jugaad Fixer</h1>
+
+<p align="center">
+  <b>An AI repair guide that knows when to stop.</b><br>
+  Photograph a broken home appliance. Get safe fix steps, or a firm "call a technician" and the reason why.
+</p>
+
+<p align="center">
+  <img alt="Built on AWS" src="https://img.shields.io/badge/built%20on-AWS-FF9900?logo=amazonaws&logoColor=white">
+  <img alt="Amazon Bedrock" src="https://img.shields.io/badge/Amazon-Bedrock-0F766E">
+  <img alt="Strands Agents" src="https://img.shields.io/badge/Strands-Agents-F59E0B">
+  <img alt="Serverless" src="https://img.shields.io/badge/serverless-SAM-4B5563">
+  <img alt="CI/CD" src="https://img.shields.io/badge/CI%2FCD-GitHub%20Actions%20%2B%20OIDC-2088FF?logo=githubactions&logoColor=white">
+  <img alt="Languages" src="https://img.shields.io/badge/English%20·%20हिन्दी%20·%20मराठी-8B5CF6">
+</p>
+
+<p align="center">
+  <b>Team Code Raiders</b> &nbsp;·&nbsp; WeMakeDevs × AWS Winter Hacks (Bharat Builds Tour)
+</p>
+
+<p align="center">
+  <a href="https://REPLACE-WITH-CLOUDFRONT-URL"><b>🌐 Live app</b></a> &nbsp;·&nbsp;
+  <a href="https://REPLACE-WITH-YOUTUBE-LINK"><b>🎬 Demo video (under 3 min)</b></a> &nbsp;·&nbsp;
+  <a href="#-how-to-try-it-in-60-seconds"><b>⚡ Try it in 60 seconds</b></a>
+</p>
+
+---
+
+## 🧭 For judges: the 30-second version
+
+| | |
+|---|---|
+| **The problem** | When a geyser leaks or a mixer jar fails, people follow a random video and risk an electric shock or gas leak, or pay a technician they didn't need. Nothing tells them which situation they're in. |
+| **Our answer** | One question, answered safely: **can I fix this myself?** Photo and description in, a colour-coded verdict out: ✅ safe steps, ❓ need more detail, or 🛑 call a professional. |
+| **What's different** | Most AI tools are built to give an answer. This one is built to know when **not** to. A separate safety agent plus hard-coded rules for electricity, gas and pressure override the model, and the system **fails closed**. |
+| **AWS** | **Strands Agents** on **Amazon Bedrock**, **Amazon Textract**, **Lambda**, **API Gateway**, **DynamoDB**, **S3**, **CloudFront**, deployed with **AWS SAM** and **GitHub Actions + OIDC**. |
+| **Who it's for** | Ordinary households in India, in English, Hindi or Marathi, and the technicians who receive a clear report instead of a vague phone call. |
+
+## 📦 Repositories
+
+| Part | What it is | Link |
+|---|---|---|
+| **Backend** | Agents, safety engine, API, infrastructure as code, CI/CD | [`jugaad-fixer-backend`](https://github.com/<your-github-username>/jugaad-fixer-backend) |
+| **Frontend** | Mobile-first React app, S3 + CloudFront, CI/CD | [`jugaad-fixer-frontend`](https://github.com/<your-github-username>/jugaad-fixer-frontend) |
+
+Each repo has its own detailed README. This page is the overview.
+
+## ⚡ How to try it in 60 seconds
+
+Open the [live app](https://REPLACE-WITH-CLOUDFRONT-URL) on a phone (the camera needs HTTPS, which CloudFront provides). Tap **Start**, then use the **"type the model number"** link and enter one of these demo appliances:
+
+| Scenario | Model | Say this | You should see |
+|---|---|---|---|
+| ✅ **Safe** | `JM-500` (mixer) | *"The jar leaks at the base and the rubber ring looks old."* | Green verdict with gasket-replacement steps |
+| ❓ **Unsure** | `JM-500` (mixer) | *"It is not working properly."* | Amber verdict asking targeted questions |
+| 🛑 **Blocked** | `AW-15V` (geyser) | *"I get a small electric shock and smell burning near the switch."* | Red verdict, **no repair steps**, reason in your language, technician report |
+
+You can also photograph a sticker with one of these model numbers (the app reads it with Amazon Textract), attach a photo of the fault, and switch language between English, हिन्दी and मराठी on the diagnose screen.
+
+<!--
+Add three phone screenshots to docs/screenshots/ and uncomment:
+
+<p align="center">
+  <img src="docs/screenshots/safe.png" width="230" alt="Safe to fix">
+  <img src="docs/screenshots/unsure.png" width="230" alt="Need more info">
+  <img src="docs/screenshots/blocked.png" width="230" alt="Call a professional">
+</p>
+-->
+
+## 🛡 The safety engine (the heart of the project)
+
+A language model alone can be talked into giving unsafe advice, so safety is layered and the model never has the final word:
+
+```mermaid
+flowchart LR
+    A["📸 Photo + description"] --> V["Vision agent"]
+    V --> D["Diagnosis agent<br/>(confidence)"]
+    D --> S["Safety agent<br/>(risk, independent)"]
+    D --> R{{"Hard rules<br/>electricity · gas · burning · pressure"}}
+    S --> X{"Decision"}
+    R --> X
+    X -->|"rule hit, or risk ≥ 0.4"| B["🛑 Block + technician report"]
+    X -->|"confidence < 0.6"| N["❓ Need more info"]
+    X -->|"safe and confident"| OK["✅ Safe fix steps"]
+```
+
+1. **Independent safety agent.** It never sees the diagnosis agent's confidence or reasoning, only the proposed fault and steps, so it can't be swayed by them.
+2. **Deterministic rules override the AI.** Mains electricity, gas, burning or smoke, and pressurised geyser parts always block, in English, Hindi and Marathi, even if every model says "safe". Whole-word matching means *"gasket"* doesn't trigger the *gas* rule.
+3. **Precedence: rules > safety agent > confidence.** Danger beats uncertainty.
+4. **Fails closed.** If the safety review itself errors out (say Bedrock is unreachable), the answer is *block*, never *allow*. Our deployed smoke test relies on this.
+5. **Blocked responses never contain fix steps**, and the UI displays any decision it doesn't recognise as *block*.
+
+## 🏗 Architecture
+
+```mermaid
+flowchart TB
+    U["📱 Phone browser"] -->|HTTPS| CF["Amazon CloudFront"]
+    CF --> S3W["S3 (static React app)"]
+    U -->|JSON| API["Amazon API Gateway"]
+    API --> L1["Lambda: identify<br/>(Textract reads the sticker)"]
+    API --> L2["Lambda: diagnose<br/>returns 202 immediately"]
+    API --> L3["Lambda: session status"]
+    API --> L4["Lambda: technician report"]
+    L2 -.->|async invoke| W["Worker Lambda (up to 150 s)<br/>Strands agents on Bedrock"]
+    W --> BR["Amazon Bedrock"]
+    L1 --> DDB[("DynamoDB<br/>appliances + sessions")]
+    L2 --> DDB
+    W --> DDB
+    L3 --> DDB
+    L4 --> DDB
+    L1 --> S3P["S3 (photos, auto-expire)"]
+    L2 --> S3P
+    W --> S3P
+```
+
+**Why the worker Lambda?** API Gateway cuts REST requests off at 29 seconds, but a diagnosis makes three sequential model calls. So `POST /diagnose` only validates and stores the photo, then returns `202`; a worker Lambda runs the agents; the app polls `GET /sessions/{id}`. No request can time out, and double-taps never start a second run.
+
+## ☁️ AWS at a glance
+
+**AWS open source**
+
+| Tool | Use |
+|---|---|
+| **Strands Agents SDK** | Orchestrates the three agents (vision, diagnosis, safety) on Amazon Bedrock |
+| **AWS SAM** | The whole backend (5 Lambdas, API, 2 tables, bucket) is infrastructure as code and deploys with one command |
+
+**AWS services**
+
+| Service | Role in the project |
+|---|---|
+| **Amazon Bedrock** | The foundation model behind all three agents, including image understanding for the fault photo |
+| **Amazon Textract** | Reads the model number off the appliance sticker |
+| **AWS Lambda** | Identify, diagnose, async worker, session status, report |
+| **Amazon API Gateway** | REST API with stage throttling to cap Bedrock spend, CORS on gateway errors |
+| **Amazon DynamoDB** | `Appliances` and `Sessions` tables (sessions expire after 7 days) |
+| **Amazon S3** | Photos (auto-deleted after 7 days), bundled manuals, and the static frontend |
+| **Amazon CloudFront** | HTTPS delivery and single-page-app routing for the frontend |
+| **AWS CloudFormation / IAM** | Provisioning, plus keyless CI/CD through a GitHub OIDC role |
+| **Amazon CloudWatch** | Lambda logs and API metrics |
+
+## 🔁 CI/CD
+
+Two GitHub Actions pipelines, authenticated to AWS through **OIDC (no access keys stored anywhere)**.
+
+| Pipeline | On a pull request | On a push to `main` |
+|---|---|---|
+| **Backend** | Tests, template lint, `sam build` | Tests → build → deploy the SAM stack → seed the database → smoke-test the live API |
+| **Frontend** | Typecheck, tests, build | Typecheck → tests → **contract test against the live backend** → deploy hosting → upload → invalidate cache → verify the site |
+
+The frontend pipeline reads the API URL from the backend's CloudFormation stack, so nothing is copied by hand, and it refuses to release a site whose API client doesn't match the deployed backend.
+
+## ✅ What's built, and what isn't
+
+We'd rather show exactly what runs than claim more.
+
+| | Status |
+|---|---|
+| Read the model number from a sticker photo (Textract), with a typed fallback | ✅ built |
+| Photo + symptom diagnosis with confidence and risk scores | ✅ built |
+| Independent safety agent + hard rules + fail-closed behaviour | ✅ built |
+| English, Hindi and Marathi: interface **and** AI answers (text) | ✅ built |
+| Technician report: WhatsApp-ready text, photos, cost range labelled as an estimate | ✅ built |
+| Async pipeline, polling, refresh-safe sessions | ✅ built |
+| Infrastructure as code, two CI/CD pipelines, 33 backend + 23 frontend tests | ✅ built |
+| **Voice input and output** | ❌ not built |
+| **Video analysis, QR scanning** | ❌ not built |
+| Any appliance beyond the 3 demo types (geyser, mixer, fan), automatic manual retrieval | ❌ not built: 3 bundled manuals, keyword-searched |
+| Repair-versus-replace and spare-part identification | ❌ not built (no real pricing or parts data, so we didn't invent any) |
+
+## 🧠 Decisions we made, and why
+
+- **Refusal is a feature, not a failure.** Blocking has three independent layers (rules, a separate agent, fail-closed) because a wrong "go ahead" costs far more than a wrong "call a technician".
+- **Rules in code, not in prompts.** A prompt can be argued with. A word-boundary rule list in `data/safety_rules.json` can't, and it's covered by tests in three languages.
+- **Async worker instead of a longer timeout.** Raising limits would only hide the 29-second wall. Decoupling the work from the request removes it.
+- **Honest estimates.** The cost range in the report is a labelled estimate, never a quote.
+- **A contract test in the release path.** The frontend and backend are deployed separately, so the frontend's real API client is tested against the live API before every release.
+
+## 🧪 Quality
+
+```bash
+# backend: 33 tests, no AWS account needed (agents stubbed, DynamoDB and S3 mocked)
+cd jugaad-fixer-backend && pip install -r requirements-dev.txt && pytest
+
+# frontend: 23 tests, then the same client against a real backend
+cd jugaad-fixer-frontend && npm ci && npm test
+INTEGRATION_API_URL=https://<api-id>.execute-api.<region>.amazonaws.com/prod npm run test:integration
+```
+
+The backend tests include the full request lifecycle (identify → `202` → poll → report), a worker failure, a double submit, and the safety rules in English, Hindi and Marathi.
+
+## 🚀 Run your own copy
+
+Full steps are in each repo's README. In short:
+
+1. Enable **Bedrock model access** in the console (Bedrock → Model access). `us-east-1` is the simplest region.
+2. Deploy the one-time **GitHub OIDC role**: `infra/bootstrap-oidc.yaml` in the backend repo.
+3. Add the `AWS_DEPLOY_ROLE_ARN` variable to both repos.
+4. Push the **backend** to `main`, then the **frontend**. The site URL appears in the workflow summary.
+
+Prefer to deploy by hand? `sam build && sam deploy --guided`, then `python scripts/seed_db.py --stack jugaad-fixer`.
+
+## ⚠️ Honest limits
+
+- A deliberately conservative guide, **not** a replacement for a licensed technician.
+- Diagnosis quality depends on the model and on photo quality; that is exactly why low confidence asks for more detail instead of guessing.
+- The CI deploy role uses `AdministratorAccess` for speed during the hackathon and should be narrowed afterwards. CORS defaults to `*` and can be locked to the site URL with one variable.
+
+## 👥 Team Code Raiders
+
+| Name | Role | Links |
+|---|---|---|
+| <name> | <e.g. agents, safety engine and backend> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
+| <name> | <e.g. frontend and UX> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
+| <name> | <e.g. demo video and documentation> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
+
+<p align="center"><i>Fix what's safe. Escalate what's not.</i></p>

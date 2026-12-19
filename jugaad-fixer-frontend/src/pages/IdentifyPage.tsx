@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import CameraCapture from '../components/CameraCapture';
+import ApplianceCard from '../components/ApplianceCard';
+import LoadingState from '../components/LoadingState';
+import ErrorBox from '../components/ErrorBox';
+import { identifyFromModel, identifyFromSticker } from '../api/appliance';
+import { ApiError } from '../api/client';
+import { usePhoto } from '../hooks/usePhoto';
+import { useSession } from '../hooks/useSession';
+import { useT } from '../i18n';
+import type { IdentifyResponse } from '../types';
+
+export default function IdentifyPage() {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const { language, setSession } = useSession();
+  const { prepare } = usePhoto();
+
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [found, setFound] = useState<IdentifyResponse | null>(null);
+  const [manual, setManual] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [model, setModel] = useState('');
+
+  const handle = (res: IdentifyResponse) => {
+    if (res.found && res.appliance) {
+      setFound(res);
+      setNotFound(false);
+    } else {
+      setNotFound(true);
+      setManual(true);
+    }
+  };
+
+  const run = async (fn: () => Promise<IdentifyResponse>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      handle(await fn());
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'APPLIANCE_NOT_FOUND') {
+        setNotFound(true);
+        setManual(true);
+      } else {
+        setError(e);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const identifyPhoto = () => {
+    if (!photo) return;
+    run(async () => identifyFromSticker(await prepare(photo), language));
+  };
+
+  const identifyManual = () => {
+    if (!model.trim()) return;
+    run(() => identifyFromModel(model, language));
+  };
+
+  const confirm = () => {
+    if (!found?.appliance) return;
+    setSession({ sessionId: found.sessionId, appliance: found.appliance, language });
+    navigate('/diagnose');
+  };
+
+  const reject = () => {
+    setFound(null);
+    setPhoto(null);
+    setNotFound(false);
+  };
+
+  if (busy) return <div className="page"><LoadingState message={t('identify.working')} /></div>;
+
+  if (found?.appliance) {
+    return (
+      <div className="page">
+        <h1>{t('identify.confirmTitle')}</h1>
+        <ApplianceCard appliance={found.appliance} />
+        <div className="actions">
+          <button className="btn btn-primary" onClick={confirm}>{t('identify.confirm')}</button>
+          <button className="btn btn-quiet" onClick={reject}>{t('identify.wrong')}</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <h1>{t('identify.title')}</h1>
+
+      {notFound && (
+        <div className="notice">
+          <strong>{t('identify.notFoundTitle')}</strong>
+          <p>{t('identify.notFoundText')}</p>
+        </div>
+      )}
+
+      {!manual && (
+        <>
+          <p className="muted">{t('identify.hint')}</p>
+          <CameraCapture file={photo} onChange={setPhoto} />
+          {!!error && <ErrorBox error={error} onRetry={identifyPhoto} />}
+          <button className="btn btn-primary btn-wide" disabled={!photo} onClick={identifyPhoto}>
+            {t('identify.cta')}
+          </button>
+          <button className="link" onClick={() => setManual(true)}>{t('identify.manualLink')}</button>
+        </>
+      )}
+
+      {manual && (
+        <>
+          <div className="field">
+            <label htmlFor="model">{t('identify.manualLabel')}</label>
+            <input
+              id="model"
+              type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={model}
+              placeholder={t('identify.manualPlaceholder')}
+              onChange={(e) => setModel(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && identifyManual()}
+            />
+          </div>
+          {!!error && <ErrorBox error={error} onRetry={identifyManual} />}
+          <button className="btn btn-primary btn-wide" disabled={!model.trim()} onClick={identifyManual}>
+            {t('identify.manualCta')}
+          </button>
+          <button className="link" onClick={() => { setManual(false); setNotFound(false); }}>
+            {t('identify.title')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

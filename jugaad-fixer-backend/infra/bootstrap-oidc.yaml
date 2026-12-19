@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  ONE-TIME setup. Lets the GitHub Actions workflows of the Jugaad Fixer backend and frontend repos deploy
+  to this AWS account without any stored access keys (GitHub OIDC). Deploy it once from your laptop.
+
+Parameters:
+  GitHubOwner:
+    Type: String
+    Description: GitHub user or organisation that owns the repos (e.g. AARAV-git).
+  BackendRepo:
+    Type: String
+    Default: jugaad-fixer-backend
+  FrontendRepo:
+    Type: String
+    Default: jugaad-fixer-frontend
+  Branch:
+    Type: String
+    Default: main
+    Description: Only pushes to this branch can assume the role.
+  CreateOidcProvider:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Set to 'false' if this AWS account already has the token.actions.githubusercontent.com provider (only one is allowed).
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: jugaad-fixer-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubOwner}/${BackendRepo}:ref:refs/heads/${Branch}
+                  - !Sub repo:${GitHubOwner}/${FrontendRepo}:ref:refs/heads/${Branch}
+      # Hackathon shortcut: SAM and CloudFront stacks create IAM roles, buckets, Lambdas, APIs, tables, ...
+      # After the event, replace this with a narrower policy (CloudFormation, Lambda, API Gateway, DynamoDB, S3, IAM, CloudFront).
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AdministratorAccess
+
+Outputs:
+  DeployRoleArn:
+    Description: Put this in both GitHub repos as the Actions variable AWS_DEPLOY_ROLE_ARN
+    Value: !GetAtt GitHubDeployRole.Arn

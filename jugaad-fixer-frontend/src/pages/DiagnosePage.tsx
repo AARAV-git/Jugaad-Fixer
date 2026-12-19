@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import CameraCapture from '../components/CameraCapture';
+import SymptomInput from '../components/SymptomInput';
+import LanguageSelector from '../components/LanguageSelector';
+import LoadingState from '../components/LoadingState';
+import ErrorBox from '../components/ErrorBox';
+import { diagnose } from '../api/diagnose';
+import { usePhoto } from '../hooks/usePhoto';
+import { ApiError } from '../api/client';
+import { useSession } from '../hooks/useSession';
+import { useT } from '../i18n';
+
+export default function DiagnosePage() {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const { session, sessionId, appliance, language, restoring, patchSession } = useSession();
+  const { prepare } = usePhoto();
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []); // leaving the page stops the polling
+
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [symptoms, setSymptoms] = useState('');
+  const [phase, setPhase] = useState<'form' | 'uploading' | 'analyzing'>('form');
+  const [error, setError] = useState<unknown>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  const returning = !!session?.symptoms;
+  useEffect(() => {
+    if (session?.symptoms) setSymptoms(session.symptoms.trimEnd() + '\n');
+    // only prefill when the page first gets its session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+  if (restoring) return <div className="page"><LoadingState /></div>;
+  if (!sessionId) return <Navigate to="/identify" replace />;
+
+  const submit = async () => {
+    if (symptoms.trim().length < 3) { setInvalid(true); return; }
+    setInvalid(false);
+    setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      let faultImage;
+      if (photo) {
+        setPhase('uploading');
+        faultImage = await prepare(photo);
+      }
+      setPhase('analyzing');
+      const res = await diagnose(sessionId, { faultImage, symptoms: symptoms.trim(), language }, { signal: controller.signal });
+      patchSession({
+        symptoms: symptoms.trim(),
+        language,
+        diagnosis: res.diagnosis,
+        safety: res.safety,
+        fixSteps: res.fixSteps ?? [],
+        followUpQuestions: res.followUpQuestions ?? [],
+        reportAvailable: res.reportAvailable,
+      });
+      navigate('/result');
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'ABORTED') return;
+      setError(e);
+      setPhase('form');
+    }
+  };
+
+  if (phase === 'uploading') return <div className="page"><LoadingState message={t('loading.uploading')} /></div>;
+  if (phase === 'analyzing') return <div className="page"><LoadingState rotate /></div>;
+
+  return (
+    <div className="page">
+      {appliance && (
+        <p className="chip">{appliance.brand} {appliance.model}</p>
+      )}
+      <h1>{t('diagnose.title')}</h1>
+      {returning && <p className="muted">{t('diagnose.addDetails')}</p>}
+
+      <div className="field">
+        <span className="label">{t('diagnose.photoLabel')}</span>
+        <p className="muted small">{t('diagnose.photoHint')}</p>
+        <CameraCapture file={photo} onChange={setPhoto} />
+      </div>
+
+      <SymptomInput value={symptoms} onChange={(v) => { setSymptoms(v); setInvalid(false); }} invalid={invalid} />
+
+      <div className="field">
+        <span className="label">{t('diagnose.languageLabel')}</span>
+        <LanguageSelector />
+      </div>
+
+      {!!error && <ErrorBox error={error} onRetry={submit} />}
+
+      <button className="btn btn-primary btn-wide" onClick={submit}>{t('diagnose.cta')}</button>
+    </div>
+  );
+}

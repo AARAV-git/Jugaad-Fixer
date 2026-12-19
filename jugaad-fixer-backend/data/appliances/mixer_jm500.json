@@ -1,0 +1,3 @@
+{"model": "JM-500", "brand": "JugaadMix", "appliance_type": "mixer", "manual_file": "mixer.md",
+ "specs": {"power_w": 500, "jars": 3, "voltage": "230V"},
+ "typical_service_cost_inr": [200, 600]}

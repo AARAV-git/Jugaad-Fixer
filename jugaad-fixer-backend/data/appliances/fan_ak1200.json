@@ -1,0 +1,3 @@
+{"model": "AK-1200", "brand": "AirKing", "appliance_type": "fan", "manual_file": "fan.md",
+ "specs": {"sweep_mm": 1200, "power_w": 75, "blades": 3, "voltage": "230V"},
+ "typical_service_cost_inr": [250, 700]}
