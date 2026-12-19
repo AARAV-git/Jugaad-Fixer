@@ -1,0 +1,215 @@
+name: ci-cd
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # GitHub OIDC -> AWS, no stored keys
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false   # never interrupt a deploy half-way
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
+  BACKEND_STACK_NAME: ${{ vars.BACKEND_STACK_NAME || 'jugaad-fixer' }}
+  HOSTING_STACK_NAME: ${{ vars.HOSTING_STACK_NAME || 'jugaad-fixer-web' }}
+  SAM_CLI_TELEMETRY: '0'
+
+jobs:
+  backend-test:
+    name: Backend Test & Validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: jugaad-fixer-backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Unit and handler tests
+        run: pytest -q
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - name: Validate template
+        run: sam validate --lint --region "$AWS_REGION"
+        env:
+          AWS_ACCESS_KEY_ID: unused
+          AWS_SECRET_ACCESS_KEY: unused
+      - name: Build (proves the Lambda packages build)
+        run: sam build
+
+  frontend-test:
+    name: Frontend Typecheck & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: jugaad-fixer-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build (mock mode, proves the app compiles)
+        run: npm run build
+        env:
+          VITE_USE_MOCK: 'true'
+
+  backend-deploy:
+    name: Deploy Backend (SAM)
+    needs: [backend-test]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-backend
+    outputs:
+      api_url: ${{ steps.out.outputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build
+        run: sam build
+
+      - name: Deploy
+        run: |
+          overrides=(
+            "DefaultModelId=${{ vars.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-5-20250929-v1:0' }}"
+            "AllowedOrigin=${{ vars.ALLOWED_ORIGIN || '*' }}"
+          )
+          if [ -n "${{ vars.BEDROCK_REGION }}" ]; then
+            overrides+=("BedrockRegion=${{ vars.BEDROCK_REGION }}")
+          else
+            overrides+=("BedrockRegion=us-east-1")
+          fi
+          sam deploy \
+            --stack-name "$BACKEND_STACK_NAME" \
+            --region "$AWS_REGION" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides "${overrides[@]}"
+
+      - name: Read stack outputs
+        id: out
+        run: |
+          api=$(aws cloudformation describe-stacks --stack-name "$BACKEND_STACK_NAME" --region "$AWS_REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+          echo "api_url=$api" >> "$GITHUB_OUTPUT"
+          echo "### Backend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "API: \`$api\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Seed appliances and manuals (idempotent)
+        run: |
+          pip install boto3
+          python scripts/seed_db.py --stack "$BACKEND_STACK_NAME" --region "$AWS_REGION"
+
+      - name: Smoke test (wiring, blocks the pipeline)
+        run: python scripts/smoke_test.py "${{ steps.out.outputs.api_url }}"
+
+      - name: Smoke test with real models (safe + unsure scenarios, non-blocking)
+        continue-on-error: true
+        run: python scripts/smoke_test.py "${{ steps.out.outputs.api_url }}" --full
+
+  frontend-deploy:
+    name: Deploy Frontend (S3 + CloudFront)
+    needs: [frontend-test, backend-deploy]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: jugaad-fixer-frontend/package-lock.json
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Contract check (frontend API code against live backend)
+        run: npm run test:integration
+        env:
+          INTEGRATION_API_URL: ${{ needs.backend-deploy.outputs.api_url }}
+
+      - name: Deploy hosting stack (S3 + CloudFront)
+        run: |
+          aws cloudformation deploy \
+            --stack-name "$HOSTING_STACK_NAME" \
+            --region "$AWS_REGION" \
+            --template-file infra/hosting.yaml \
+            --no-fail-on-empty-changeset
+
+      - name: Read hosting outputs
+        id: host
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$HOSTING_STACK_NAME" --region "$AWS_REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "bucket=$(out BucketName)" >> "$GITHUB_OUTPUT"
+          echo "dist=$(out DistributionId)" >> "$GITHUB_OUTPUT"
+          echo "site=$(out SiteUrl)" >> "$GITHUB_OUTPUT"
+
+      - name: Build for production
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ needs.backend-deploy.outputs.api_url }}
+
+      - name: Upload (hashed assets first, index.html last)
+        run: |
+          bucket='${{ steps.host.outputs.bucket }}'
+          aws s3 sync dist/assets "s3://$bucket/assets" --delete --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync dist "s3://$bucket" --exclude "assets/*" --exclude "index.html" --delete --cache-control "public,max-age=3600"
+          aws s3 cp dist/index.html "s3://$bucket/index.html" --cache-control "no-cache" --content-type "text/html; charset=utf-8"
+
+      - name: Invalidate CloudFront
+        run: aws cloudfront create-invalidation --distribution-id '${{ steps.host.outputs.dist }}' --paths "/*" > /dev/null
+
+      - name: Check the site is up
+        run: |
+          site='${{ steps.host.outputs.site }}'
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            html=$(curl -fsS "$site/" || true)
+            if grep -q 'id="root"' <<< "$html"; then ok=1; break; fi
+            sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "::error::$site did not serve the app"; exit 1; }
+          echo "site is up"
+          html=$(curl -fsS "$site/report/some-session" || true)
+          grep -q 'id="root"' <<< "$html" || { echo "::error::SPA routing is broken"; exit 1; }
+
+      - name: Summary
+        run: |
+          echo "### Frontend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "Site: ${{ steps.host.outputs.site }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "API: \`${{ needs.backend-deploy.outputs.api_url }}\`" >> "$GITHUB_STEP_SUMMARY"
