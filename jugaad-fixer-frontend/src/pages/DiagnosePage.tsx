@@ -10,6 +10,7 @@ import { usePhoto } from '../hooks/usePhoto';
 import { ApiError } from '../api/client';
 import { useSession } from '../hooks/useSession';
 import { useT } from '../i18n';
+import { extractVideoFrames } from '../utils/media';
 
 export default function DiagnosePage() {
   const { t } = useT();
@@ -42,13 +43,15 @@ export default function DiagnosePage() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      let faultImage;
+      let faultImages;
       if (photo) {
         setPhase('uploading');
-        faultImage = await prepare(photo);
+        faultImages = photo.type.startsWith('video/')
+          ? await extractVideoFrames(photo, 3)
+          : [await prepare(photo)];
       }
       setPhase('analyzing');
-      const res = await diagnose(sessionId, { faultImage, symptoms: symptoms.trim(), language }, { signal: controller.signal });
+      const res = await diagnose(sessionId, { faultImages, symptoms: symptoms.trim(), language }, { signal: controller.signal });
       patchSession({
         symptoms: symptoms.trim(),
         language,
@@ -56,6 +59,9 @@ export default function DiagnosePage() {
         safety: res.safety,
         fixSteps: res.fixSteps ?? [],
         followUpQuestions: res.followUpQuestions ?? [],
+        spareParts: res.spareParts ?? [],
+        repairVsReplace: res.repairVsReplace,
+        repairVsReplaceNote: res.repairVsReplaceNote,
         reportAvailable: res.reportAvailable,
       });
       navigate('/result');
@@ -80,7 +86,7 @@ export default function DiagnosePage() {
       <div className="field">
         <span className="label">{t('diagnose.photoLabel')}</span>
         <p className="muted small">{t('diagnose.photoHint')}</p>
-        <CameraCapture file={photo} onChange={setPhoto} />
+        <CameraCapture file={photo} onChange={setPhoto} acceptVideo />
       </div>
 
       <SymptomInput value={symptoms} onChange={(v) => { setSymptoms(v); setInvalid(false); }} invalid={invalid} />

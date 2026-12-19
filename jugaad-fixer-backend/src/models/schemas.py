@@ -75,9 +75,13 @@ class DiagnosisResult:
     summary: str = ""
     fix_steps: list[str] = field(default_factory=list)
     questions: list[str] = field(default_factory=list)
+    spare_parts: list[str] = field(default_factory=list)
+    repair_vs_replace: str = "inspect"
+    repair_vs_replace_note: str = ""
 
     @classmethod
     def from_dict(cls, d: dict) -> "DiagnosisResult":
+        rvr = str(d.get("repair_vs_replace") or "inspect").lower()
         return cls(
             likely_fault=str(d.get("likely_fault") or "Unknown"),
             fault_category=str(d.get("fault_category") or "unknown"),
@@ -86,6 +90,9 @@ class DiagnosisResult:
             summary=str(d.get("summary") or ""),
             fix_steps=str_list(d.get("fix_steps")),
             questions=str_list(d.get("missing_info_questions")),
+            spare_parts=str_list(d.get("spare_parts")),
+            repair_vs_replace=rvr if rvr in ("repair", "replace", "inspect") else "inspect",
+            repair_vs_replace_note=str(d.get("repair_vs_replace_note") or ""),
         )
 
 
@@ -138,6 +145,9 @@ class PipelineResult:
     reasons_en: list[str] = field(default_factory=list)
     rule_hits: list[dict] = field(default_factory=list)
     vision_observations: list[str] = field(default_factory=list)
+    spare_parts: list[str] = field(default_factory=list)
+    repair_vs_replace: str = "inspect"
+    repair_vs_replace_note: str = ""
     headline: str = ""
     language: str = "en"
 

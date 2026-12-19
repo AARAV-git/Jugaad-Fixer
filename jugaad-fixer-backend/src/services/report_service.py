@@ -24,6 +24,9 @@ def build_report(session: dict) -> dict:
         "why_escalated": why,
         "customer_description": session.get("symptoms", ""),
         "observations_from_photo": session.get("vision_observations", []),
+        "spare_parts": session.get("spare_parts", []),
+        "repair_vs_replace": session.get("repair_vs_replace", "inspect"),
+        "repair_vs_replace_note": session.get("repair_vs_replace_note", ""),
         "image_keys": session.get("image_keys", []),
         "cost_estimate": {
             "min_inr": low, "max_inr": high, "is_estimate": True,

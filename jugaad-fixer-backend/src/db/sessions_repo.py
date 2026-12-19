@@ -12,7 +12,8 @@ from src.db import dynamo_client
 from src.models.schemas import Appliance
 
 RESULT_FIELDS = ("decision", "headline", "confidence_score", "risk_score", "likely_fault", "summary",
-                 "fix_steps", "questions", "block_reason", "language")
+                 "fix_steps", "questions", "block_reason", "spare_parts", "repair_vs_replace",
+                 "repair_vs_replace_note", "language")
 
 
 def _now() -> str:
@@ -80,6 +81,9 @@ def save_diagnosis(session_id: str, symptoms: str, image_keys: list[str], langua
         "image_keys": image_keys,
         "language": language,
         "vision_observations": result.get("vision_observations", []),
+        "spare_parts": result.get("spare_parts", []),
+        "repair_vs_replace": result.get("repair_vs_replace", "inspect"),
+        "repair_vs_replace_note": result.get("repair_vs_replace_note", ""),
         "diagnosis": {"likely_fault": result["likely_fault"], "summary": result.get("summary", "")},
         "confidence_score": result["confidence_score"],
         "risk_score": result["risk_score"],

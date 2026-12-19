@@ -89,5 +89,12 @@
   "voice.speak": "बोलून सांगा",
   "voice.listening": "ऐकत आहोत… थांबवण्यासाठी दाबा",
   "voice.listen": "ऐका",
-  "voice.stop": "थांबवा"
+  "voice.stop": "थांबवा",
+  "identify.typeLabel": "उपकरणाचा प्रकार (इतर कोणत्याही मॉडेलसाठी)",
+  "identify.typeAny": "फक्त मॉडेल नंबरने शोधा",
+  "identify.brandLabel": "ब्रँड (ऐच्छिक)",
+  "result.spareParts": "तपासण्यासाठी संभाव्य सुटे भाग",
+  "rvr.repair": "दुरुस्ती करणे योग्य",
+  "rvr.replace": "बदलण्याचा विचार करा",
+  "rvr.inspect": "तंत्रज्ञांची तपासणी आवश्यक"
 }

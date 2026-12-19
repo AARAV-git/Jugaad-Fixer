@@ -89,5 +89,12 @@
   "voice.speak": "बोलकर बताएं",
   "voice.listening": "सुन रहे हैं… रोकने के लिए दबाएं",
   "voice.listen": "सुनें",
-  "voice.stop": "रोकें"
+  "voice.stop": "रोकें",
+  "identify.typeLabel": "उपकरण का प्रकार (किसी भी अन्य मॉडल के लिए)",
+  "identify.typeAny": "केवल मॉडल नंबर से खोजें",
+  "identify.brandLabel": "ब्रांड (वैकल्पिक)",
+  "result.spareParts": "जांचने योग्य संभावित पुर्ज़े",
+  "rvr.repair": "मरम्मत कराना बेहतर",
+  "rvr.replace": "बदलने पर विचार करें",
+  "rvr.inspect": "तकनीशियन की जांच सलाह दी जाती है"
 }

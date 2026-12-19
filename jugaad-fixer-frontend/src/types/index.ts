@@ -30,6 +30,7 @@ export interface IdentifyResponse {
 // POST /diagnose (202) then GET /sessions/{id}
 export interface DiagnoseRequest {
   faultImage?: ImagePayload;
+  faultImages?: ImagePayload[];
   symptoms: string;
   language: Language;
 }
@@ -48,6 +49,9 @@ export interface DiagnoseResponse {
   safety?: Safety;
   fixSteps?: string[];
   followUpQuestions?: string[];
+  spareParts?: string[];
+  repairVsReplace?: 'repair' | 'replace' | 'inspect';
+  repairVsReplaceNote?: string;
   reportAvailable?: boolean;
 }
 
@@ -79,6 +83,9 @@ export interface Report {
   escalationReason: string;
   reasons: string[];
   observations: string[];
+  spareParts?: string[];
+  repairVsReplace?: 'repair' | 'replace' | 'inspect';
+  repairVsReplaceNote?: string;
   imageUrls: string[];
   shareText: string;
   cost?: CostEstimate;

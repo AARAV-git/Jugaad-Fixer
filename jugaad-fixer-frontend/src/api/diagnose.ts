@@ -16,13 +16,14 @@ export interface DiagnoseOptions {
  * will not start a second worker while one is running.
  */
 export async function diagnose(sessionId: string, body: DiagnoseRequest, opts: DiagnoseOptions = {}): Promise<DiagnoseResponse> {
+  const images = body.faultImages?.length ? body.faultImages : body.faultImage ? [body.faultImage] : [];
   await request<{ status: string }>('/diagnose', {
     method: 'POST',
     body: {
       session_id: sessionId,
       symptoms: body.symptoms,
       language: body.language,
-      ...(body.faultImage ? { fault_images: [body.faultImage] } : {}),
+      ...(images.length ? { fault_images: images } : {}),
     },
     timeoutMs: 25_000,
     signal: opts.signal,

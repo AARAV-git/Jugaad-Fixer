@@ -69,7 +69,10 @@ export async function mockRequest<T>(path: string, method: string, body: unknown
 
   if (path === '/identify' && method === 'POST') {
     const model = b.model_number ? norm(b.model_number) : b.image_base64 ? 'AW15V' : ''; // a photo "reads" as the geyser sticker
-    const appliance = CATALOG[model];
+    let appliance = CATALOG[model];
+    if (!appliance && b.appliance_type) {
+      appliance = { brand: b.brand || 'Generic', model: b.model_number || 'Standard', type: b.appliance_type, specs: {}, manual: '' };
+    }
     if (!appliance) return { found: false, candidates: [b.model_number].filter(Boolean), message: 'I could not match this appliance. Try AW-15V, JM-500 or AK-1200.' } as T;
     const id = Math.random().toString(16).slice(2, 12);
     sessions.set(id, { session_id: id, appliance, language: b.language ?? 'en' });

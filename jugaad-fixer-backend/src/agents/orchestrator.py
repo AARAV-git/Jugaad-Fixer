@@ -54,6 +54,9 @@ def run_pipeline(appliance: Appliance, symptoms: str, images: list[tuple[bytes, 
         likely_fault=diagnosis.likely_fault, reasons_en=decision.reasons, language=lang,
         rule_hits=[{"rule_id": h.rule_id, "matched": h.matched, "source": h.source} for h in rules.dedupe_hits(hits)],
         vision_observations=vision.observations,
+        spare_parts=diagnosis.spare_parts,
+        repair_vs_replace=diagnosis.repair_vs_replace,
+        repair_vs_replace_note=diagnosis.repair_vs_replace_note,
     )
 
     if decision.decision == "allow":

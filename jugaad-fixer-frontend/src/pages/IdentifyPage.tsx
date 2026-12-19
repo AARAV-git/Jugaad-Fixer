@@ -9,7 +9,10 @@ import { ApiError } from '../api/client';
 import { usePhoto } from '../hooks/usePhoto';
 import { useSession } from '../hooks/useSession';
 import { useT } from '../i18n';
+import { scanQrFromFile } from '../utils/media';
 import type { IdentifyResponse } from '../types';
+
+const APPLIANCE_TYPES = ['geyser', 'mixer', 'fan', 'refrigerator', 'washing_machine', 'ac', 'microwave', 'iron', 'other'];
 
 export default function IdentifyPage() {
   const { t } = useT();
@@ -24,6 +27,8 @@ export default function IdentifyPage() {
   const [manual, setManual] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [model, setModel] = useState('');
+  const [applianceType, setApplianceType] = useState('');
+  const [brand, setBrand] = useState('');
 
   const handle = (res: IdentifyResponse) => {
     if (res.found && res.appliance) {
@@ -54,12 +59,15 @@ export default function IdentifyPage() {
 
   const identifyPhoto = () => {
     if (!photo) return;
-    run(async () => identifyFromSticker(await prepare(photo), language));
+    run(async () => {
+      const [prepared, qr] = await Promise.all([prepare(photo), scanQrFromFile(photo)]);
+      return identifyFromSticker(prepared, language, qr);
+    });
   };
 
   const identifyManual = () => {
-    if (!model.trim()) return;
-    run(() => identifyFromModel(model, language));
+    if (!model.trim() && !applianceType) return;
+    run(() => identifyFromModel(model, language, applianceType ? { applianceType, brand } : undefined));
   };
 
   const confirm = () => {
@@ -115,6 +123,19 @@ export default function IdentifyPage() {
       {manual && (
         <>
           <div className="field">
+            <label htmlFor="type">{t('identify.typeLabel')}</label>
+            <select id="type" value={applianceType} onChange={(e) => setApplianceType(e.target.value)}>
+              <option value="">{t('identify.typeAny')}</option>
+              {APPLIANCE_TYPES.map((tp) => <option key={tp} value={tp}>{tp.replace('_', ' ')}</option>)}
+            </select>
+          </div>
+          {applianceType && (
+            <div className="field">
+              <label htmlFor="brand">{t('identify.brandLabel')}</label>
+              <input id="brand" type="text" value={brand} placeholder="e.g. LG, Samsung, Bajaj" onChange={(e) => setBrand(e.target.value)} />
+            </div>
+          )}
+          <div className="field">
             <label htmlFor="model">{t('identify.manualLabel')}</label>
             <input
               id="model"
@@ -129,7 +150,7 @@ export default function IdentifyPage() {
             />
           </div>
           {!!error && <ErrorBox error={error} onRetry={identifyManual} />}
-          <button className="btn btn-primary btn-wide" disabled={!model.trim()} onClick={identifyManual}>
+          <button className="btn btn-primary btn-wide" disabled={!model.trim() && !applianceType} onClick={identifyManual}>
             {t('identify.manualCta')}
           </button>
           <button className="link" onClick={() => { setManual(false); setNotFound(false); }}>

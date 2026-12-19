@@ -79,6 +79,17 @@ export default function ResultPage() {
           <ScoreMeter kind="confidence" label={t('result.confidence')} value={diagnosis.confidence} />
           <ScoreMeter kind="risk" label={t('result.risk')} value={safety.riskScore} />
         </div>
+        {!!session?.spareParts?.length && (
+          <div className="report-extra">
+            <p className="muted small">{t('result.spareParts')}</p>
+            <ul className="questions">{session.spareParts.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          </div>
+        )}
+        {session?.repairVsReplaceNote && (
+          <p className="note">
+            <strong>{t(`rvr.${session.repairVsReplace ?? 'inspect'}`)}:</strong> {session.repairVsReplaceNote}
+          </p>
+        )}
       </section>
 
       {safety.decision === 'allow' && !!session?.fixSteps?.length && <FixSteps steps={session.fixSteps} />}

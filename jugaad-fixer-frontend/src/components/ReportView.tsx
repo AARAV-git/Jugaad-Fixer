@@ -56,6 +56,17 @@ export default function ReportView({ report }: { report: Report }) {
             <ul className="questions">{report.observations.map((o, i) => <li key={i}>{o}</li>)}</ul>
           </div>
         )}
+        {!!report.spareParts?.length && (
+          <div className="report-extra">
+            <p className="muted small">{t('result.spareParts')}</p>
+            <ul className="questions">{report.spareParts.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          </div>
+        )}
+        {report.repairVsReplaceNote && (
+          <p className="note">
+            <strong>{t(`rvr.${report.repairVsReplace ?? 'inspect'}`)}:</strong> {report.repairVsReplaceNote}
+          </p>
+        )}
         {report.cost && (
           <div className="report-extra">
             <p className="muted small">{t('report.cost')}</p>

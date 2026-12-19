@@ -168,9 +168,9 @@ We'd rather show exactly what runs than claim more.
 | Technician report: WhatsApp-ready text, photos, cost range labelled as an estimate | ✅ built |
 | Async pipeline, polling, refresh-safe sessions | ✅ built |
 | Infrastructure as code, 7-stage CI/CD pipeline, 33 backend + 23 frontend tests | ✅ built |
-| **Video analysis, QR scanning** | ❌ not built (photos + Textract OCR are faster and match Indian appliance stickers) |
-| Any appliance beyond the 3 demo types (geyser, mixer, fan), automatic manual retrieval | ❌ not built: 3 bundled manuals, keyword-searched |
-| Repair-versus-replace and spare-part identification | ❌ not built (no real pricing or parts data, so we didn't invent any) |
+| **Video clip & QR scanning** | ✅ built (client-side video keyframe extraction up to 3 frames + BarcodeDetector QR scan) |
+| Any appliance beyond the 3 demo types (geyser, mixer, fan) | ✅ built (3 bundled manuals + custom appliance type/brand fallback for any household appliance) |
+| Repair-versus-replace and spare-part identification | ✅ built (likely spare parts to inspect + repair/replace/inspect guidance, clearly non-binding) |
 
 ## 🧠 Decisions we made, and why
 

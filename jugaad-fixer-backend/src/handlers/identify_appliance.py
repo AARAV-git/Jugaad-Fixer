@@ -4,6 +4,7 @@ import uuid
 
 from src.db import appliances_repo, sessions_repo
 from src.handlers import responses
+from src.models.schemas import Appliance
 from src.services import language_service, s3_service, textract_service
 
 log = logging.getLogger(__name__)
@@ -19,6 +20,9 @@ def lambda_handler(event, context):
     typed = (body.get("model_number") or "").strip()
     if typed:
         candidates.append(typed)
+    qr_text = (body.get("qr_text") or "").strip()
+    if qr_text:
+        candidates.append(qr_text)
 
     sticker_key = None
     if body.get("image_base64"):
@@ -30,10 +34,21 @@ def lambda_handler(event, context):
         except Exception:
             log.exception("textract failed; falling back to typed model number only")
 
-    if not candidates:
-        raise responses.BadRequest("Send image_base64 (sticker photo) or model_number")
+    custom_type = (body.get("appliance_type") or "").strip().lower()
+    if not candidates and not custom_type:
+        raise responses.BadRequest("Send image_base64 (sticker photo), model_number, or appliance_type")
 
-    appliance = appliances_repo.find_best(candidates)
+    appliance = appliances_repo.find_best(candidates) if candidates else None
+    if appliance is None and custom_type:
+        brand = (body.get("brand") or "Generic").strip()
+        display_model = typed or qr_text or "Standard"
+        appliance = Appliance(
+            model_number=appliances_repo.normalize_model(display_model) or "CUSTOM",
+            display_model=display_model,
+            brand=brand,
+            appliance_type=custom_type,
+            manual_file="",
+        )
     if appliance is None:
         return responses.respond(200, {"found": False, "candidates": candidates[:8], "message": language_service.t("not_found", language)})
 

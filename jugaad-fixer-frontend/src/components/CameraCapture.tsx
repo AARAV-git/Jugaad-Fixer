@@ -5,14 +5,16 @@ interface Props {
   file: File | null;
   onChange: (file: File | null) => void;
   disabled?: boolean;
+  acceptVideo?: boolean;
 }
 
-/** Opens the phone camera (rear) or the gallery and hands back the chosen photo. */
-export default function CameraCapture({ file, onChange, disabled }: Props) {
+/** Opens the phone camera (rear) or the gallery and hands back the chosen photo (or short video). */
+export default function CameraCapture({ file, onChange, disabled, acceptVideo }: Props) {
   const { t } = useT();
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const isVideo = !!file?.type.startsWith('video/');
 
   useEffect(() => {
     if (!file) { setPreview(null); return; }
@@ -31,7 +33,7 @@ export default function CameraCapture({ file, onChange, disabled }: Props) {
     <div className="camera">
       <div className={`camera-frame${preview ? ' has-photo' : ''}`}>
         {preview ? (
-          <img src={preview} alt="" />
+          isVideo ? <video src={preview} controls muted playsInline style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <img src={preview} alt="" />
         ) : (
           <div className="camera-empty">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -52,8 +54,8 @@ export default function CameraCapture({ file, onChange, disabled }: Props) {
         </button>
       </div>
 
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
-      <input ref={galleryRef} type="file" accept="image/*" hidden onChange={pick} />
+      <input ref={cameraRef} type="file" accept={acceptVideo ? 'image/*,video/*' : 'image/*'} capture="environment" hidden onChange={pick} />
+      <input ref={galleryRef} type="file" accept={acceptVideo ? 'image/*,video/*' : 'image/*'} hidden onChange={pick} />
     </div>
   );
 }

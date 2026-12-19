@@ -24,7 +24,11 @@ def _tokens(text: str) -> set[str]:
 
 
 def search(appliance: Appliance, query: str, k: int = 4) -> list[str]:
+    if not appliance.manual_file:
+        return ["No bundled manufacturer manual for this model. Rely on visual observations and general appliance safety; stay conservative if model-specific specs are needed."]
     sections = _sections(appliance.manual_file)
+    if not sections:
+        return ["No bundled manufacturer manual for this model. Rely on visual observations and general appliance safety; stay conservative if model-specific specs are needed."]
     q = _tokens(query)
     scored = sorted(((len(q & _tokens(s)), s) for s in sections), key=lambda x: -x[0])
     picked = [s for score, s in scored[:k] if score > 0]

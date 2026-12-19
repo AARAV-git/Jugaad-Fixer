@@ -89,5 +89,12 @@
   "voice.speak": "Speak problem",
   "voice.listening": "Listening… tap to stop",
   "voice.listen": "Listen",
-  "voice.stop": "Stop audio"
+  "voice.stop": "Stop audio",
+  "identify.typeLabel": "Appliance type (for any other model)",
+  "identify.typeAny": "Match by model number only",
+  "identify.brandLabel": "Brand (optional)",
+  "result.spareParts": "Likely spare parts to check",
+  "rvr.repair": "Worth repairing",
+  "rvr.replace": "Consider replacing",
+  "rvr.inspect": "Technician inspection advised"
 }

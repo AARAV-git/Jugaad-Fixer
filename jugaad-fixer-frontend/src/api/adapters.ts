@@ -50,6 +50,9 @@ export function toResult(r: any): Omit<DiagnoseResponse, 'sessionId'> {
     // A blocked answer never carries steps, whatever the wire says.
     fixSteps: decision === 'allow' ? (r?.fix_steps ?? []) : [],
     followUpQuestions: r?.questions ?? [],
+    spareParts: r?.spare_parts ?? [],
+    repairVsReplace: r?.repair_vs_replace ?? undefined,
+    repairVsReplaceNote: r?.repair_vs_replace_note || undefined,
     reportAvailable: !!r?.report_available || decision === 'block',
   };
 }
@@ -81,6 +84,9 @@ export function toReport(raw: any): Report {
     escalationReason: reasons.join(' '),
     reasons,
     observations: raw?.observations_from_photo ?? [],
+    spareParts: raw?.spare_parts ?? [],
+    repairVsReplace: raw?.repair_vs_replace ?? undefined,
+    repairVsReplaceNote: raw?.repair_vs_replace_note || undefined,
     imageUrls: raw?.image_urls ?? [],
     shareText: String(raw?.share_text ?? ''),
     cost: cost ? { minInr: Number(cost.min_inr), maxInr: Number(cost.max_inr), note: String(cost.note ?? '') } : undefined,
