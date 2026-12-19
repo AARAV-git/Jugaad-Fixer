@@ -2,14 +2,8 @@ name: backend
 
 on:
   pull_request:
-    paths:
-      - 'jugaad-fixer-backend/**'
-      - '.github/workflows/backend.yml'
   push:
     branches: [main]
-    paths:
-      - 'jugaad-fixer-backend/**'
-      - '.github/workflows/backend.yml'
   workflow_dispatch:
 
 permissions:

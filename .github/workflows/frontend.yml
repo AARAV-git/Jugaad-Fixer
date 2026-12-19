@@ -2,14 +2,8 @@ name: frontend
 
 on:
   pull_request:
-    paths:
-      - 'jugaad-fixer-frontend/**'
-      - '.github/workflows/frontend.yml'
   push:
     branches: [main]
-    paths:
-      - 'jugaad-fixer-frontend/**'
-      - '.github/workflows/frontend.yml'
   workflow_dispatch:
 
 permissions:
