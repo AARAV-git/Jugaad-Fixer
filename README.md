@@ -214,7 +214,7 @@ Prefer to deploy by hand? `sam build && sam deploy --guided`, then `python scrip
 
 | Name | Role | Links |
 |---|---|---|
-| <name> | <e.g. agents, safety engine and backend> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
+| Sunny Pathak | Team Lead, Backend, AWS End-to-End Deployment, Database, Integration | [GitHub](https://github.com/AARAV-git) · [LinkedIn](https://www.linkedin.com/in/sunny-pathak-ba7869318) |
 | <name> | <e.g. frontend and UX> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
 | <name> | <e.g. demo video and documentation> | [GitHub](https://github.com/<username>) · [LinkedIn](https://linkedin.com/in/<username>) |
 
