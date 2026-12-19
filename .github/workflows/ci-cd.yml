@@ -166,8 +166,6 @@ jobs:
           api=$(aws cloudformation describe-stacks --stack-name "$BACKEND_STACK_NAME" --region "$AWS_REGION" \
             --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
           echo "api_url=$api" >> "$GITHUB_OUTPUT"
-          echo "### Backend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
-          echo "API: \`$api\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Seed appliances and manuals
         run: |
@@ -176,6 +174,22 @@ jobs:
 
       - name: Smoke test (wiring + safety block)
         run: python scripts/smoke_test.py "${{ steps.out.outputs.api_url }}"
+
+      - name: Backend summary & annotation
+        run: |
+          api="${{ steps.out.outputs.api_url }}"
+          echo "::notice title=Backend Deployed::API Gateway is live at $api"
+          {
+            echo "### 🚀 Backend Deployed (AWS SAM)"
+            echo ""
+            echo "| Resource | Value |"
+            echo "|---|---|"
+            echo "| **Status** | ✅ Live & Smoke-Tested |"
+            echo "| **API URL** | [$api]($api) |"
+            echo "| **Stack / Region** | \`$BACKEND_STACK_NAME\` (\`$AWS_REGION\`) |"
+            echo "| **Bedrock Region** | \`${{ vars.BEDROCK_REGION || 'us-east-1' }}\` |"
+            echo "| **Seeded Catalog** | \`AW-15V\` (Geyser), \`JM-500\` (Mixer), \`AK-1200\` (Fan) |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   integration-check:
     name: Contract Check (Live API)
@@ -269,6 +283,17 @@ jobs:
 
       - name: Summary
         run: |
-          echo "### Frontend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
-          echo "Site: ${{ steps.host.outputs.site }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "API: \`${{ needs.integration-check.outputs.api_url }}\`" >> "$GITHUB_STEP_SUMMARY"
+          site="${{ steps.host.outputs.site }}"
+          api="${{ needs.integration-check.outputs.api_url }}"
+          echo "::notice title=Frontend Deployed::Live App is available at $site"
+          {
+            echo "### 🌐 Frontend Deployed (S3 + CloudFront)"
+            echo ""
+            echo "| Resource | Value |"
+            echo "|---|---|"
+            echo "| **Status** | ✅ Live, Contract-Checked & SPA-Verified |"
+            echo "| **Live App** | [$site]($site) |"
+            echo "| **Connected API** | [$api]($api) |"
+            echo "| **CloudFront ID** | \`${{ steps.host.outputs.dist }}\` |"
+            echo "| **S3 Bucket** | \`${{ steps.host.outputs.bucket }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
