@@ -23,7 +23,8 @@
 </p>
 
 <p align="center">
-  <a href="https://REPLACE-WITH-CLOUDFRONT-URL"><b>🌐 Live app</b></a> &nbsp;·&nbsp;
+  <a href="https://d1o4iqs9620wfi.cloudfront.net"><b>🌐 Live app</b></a> &nbsp;·&nbsp;
+  <a href="https://f01r5ontyh.execute-api.ap-southeast-2.amazonaws.com/prod"><b>🔌 Live API</b></a> &nbsp;·&nbsp;
   <a href="https://REPLACE-WITH-YOUTUBE-LINK"><b>🎬 Demo video (under 3 min)</b></a> &nbsp;·&nbsp;
   <a href="#-how-to-try-it-in-60-seconds"><b>⚡ Try it in 60 seconds</b></a>
 </p>
@@ -44,14 +45,14 @@
 
 | Part | What it is | Link |
 |---|---|---|
-| **Backend** | Agents, safety engine, API, infrastructure as code, CI/CD | [`jugaad-fixer-backend`](https://github.com/<your-github-username>/jugaad-fixer-backend) |
-| **Frontend** | Mobile-first React app, S3 + CloudFront, CI/CD | [`jugaad-fixer-frontend`](https://github.com/<your-github-username>/jugaad-fixer-frontend) |
+| **Backend** | Agents, safety engine, API, infrastructure as code, CI/CD | [`jugaad-fixer-backend`](https://github.com/AARAV-git/Jugaad-Fixer/tree/main/jugaad-fixer-backend) |
+| **Frontend** | Mobile-first React app, S3 + CloudFront, CI/CD | [`jugaad-fixer-frontend`](https://github.com/AARAV-git/Jugaad-Fixer/tree/main/jugaad-fixer-frontend) |
 
 Each repo has its own detailed README. This page is the overview.
 
 ## ⚡ How to try it in 60 seconds
 
-Open the [live app](https://REPLACE-WITH-CLOUDFRONT-URL) on a phone (the camera needs HTTPS, which CloudFront provides). Tap **Start**, then use the **"type the model number"** link and enter one of these demo appliances:
+Open the [live app](https://d1o4iqs9620wfi.cloudfront.net) on a phone (the camera needs HTTPS, which CloudFront provides). Tap **Start**, then use the **"type the model number"** link and enter one of these demo appliances:
 
 | Scenario | Model | Say this | You should see |
 |---|---|---|---|
