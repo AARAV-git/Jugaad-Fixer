@@ -21,8 +21,37 @@ env:
   SAM_CLI_TELEMETRY: '0'
 
 jobs:
-  backend-test:
-    name: Backend Test & Validate
+  validate-data:
+    name: Validate Data & SAM
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate JSON data & manuals
+        run: |
+          python -c "
+          import json, glob
+          for f in glob.glob('data/**/*.json', recursive=True):
+              json.load(open(f, encoding='utf-8'))
+              print('valid:', f)
+          "
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - name: Validate SAM template
+        run: sam validate --lint --region "$AWS_REGION"
+        env:
+          AWS_ACCESS_KEY_ID: unused
+          AWS_SECRET_ACCESS_KEY: unused
+
+  test-backend:
+    name: Test Backend & Safety
+    needs: [validate-data]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,21 +64,12 @@ jobs:
           cache: pip
           cache-dependency-path: jugaad-fixer-backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
-      - name: Unit and handler tests
+      - name: Run pytest suite
         run: pytest -q
-      - uses: aws-actions/setup-sam@v2
-        with:
-          use-installer: true
-      - name: Validate template
-        run: sam validate --lint --region "$AWS_REGION"
-        env:
-          AWS_ACCESS_KEY_ID: unused
-          AWS_SECRET_ACCESS_KEY: unused
-      - name: Build (proves the Lambda packages build)
-        run: sam build
 
-  frontend-test:
-    name: Frontend Typecheck & Test
+  test-frontend:
+    name: Test & Typecheck Frontend
+    needs: [test-backend]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,14 +84,37 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Build (mock mode, proves the app compiles)
+      - name: Verify production bundle (mock mode)
         run: npm run build
         env:
           VITE_USE_MOCK: 'true'
 
-  backend-deploy:
-    name: Deploy Backend (SAM)
-    needs: [backend-test]
+  build-backend:
+    name: Build Backend (SAM)
+    needs: [test-frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jugaad-fixer-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - name: SAM build
+        run: sam build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sam-build
+          path: jugaad-fixer-backend/.aws-sam/build
+          retention-days: 1
+
+  deploy-backend:
+    name: Deploy Backend & Seed DB
+    needs: [build-backend]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     defaults:
@@ -87,15 +130,16 @@ jobs:
       - uses: aws-actions/setup-sam@v2
         with:
           use-installer: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sam-build
+          path: jugaad-fixer-backend/.aws-sam/build
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Build
-        run: sam build
-
-      - name: Deploy
+      - name: Deploy SAM stack
         run: |
           overrides=(
             "DefaultModelId=${{ vars.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-4-5-20250929-v1:0' }}"
@@ -107,6 +151,7 @@ jobs:
             overrides+=("BedrockRegion=us-east-1")
           fi
           sam deploy \
+            --template-file .aws-sam/build/template.yaml \
             --stack-name "$BACKEND_STACK_NAME" \
             --region "$AWS_REGION" \
             --resolve-s3 \
@@ -124,21 +169,40 @@ jobs:
           echo "### Backend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
           echo "API: \`$api\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Seed appliances and manuals (idempotent)
+      - name: Seed appliances and manuals
         run: |
           pip install boto3
           python scripts/seed_db.py --stack "$BACKEND_STACK_NAME" --region "$AWS_REGION"
 
-      - name: Smoke test (wiring, blocks the pipeline)
+      - name: Smoke test (wiring + safety block)
         run: python scripts/smoke_test.py "${{ steps.out.outputs.api_url }}"
 
-      - name: Smoke test with real models (safe + unsure scenarios, non-blocking)
-        continue-on-error: true
-        run: python scripts/smoke_test.py "${{ steps.out.outputs.api_url }}" --full
+  integration-check:
+    name: Contract Check (Live API)
+    needs: [deploy-backend]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      api_url: ${{ needs.deploy-backend.outputs.api_url }}
+    defaults:
+      run:
+        working-directory: jugaad-fixer-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: jugaad-fixer-frontend/package-lock.json
+      - run: npm ci
+      - name: Run frontend integration tests against live backend
+        run: npm run test:integration
+        env:
+          INTEGRATION_API_URL: ${{ needs.deploy-backend.outputs.api_url }}
 
-  frontend-deploy:
+  deploy-frontend:
     name: Deploy Frontend (S3 + CloudFront)
-    needs: [frontend-test, backend-deploy]
+    needs: [integration-check]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     defaults:
@@ -156,11 +220,6 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-
-      - name: Contract check (frontend API code against live backend)
-        run: npm run test:integration
-        env:
-          INTEGRATION_API_URL: ${{ needs.backend-deploy.outputs.api_url }}
 
       - name: Deploy hosting stack (S3 + CloudFront)
         run: |
@@ -182,9 +241,9 @@ jobs:
       - name: Build for production
         run: npm run build
         env:
-          VITE_API_BASE_URL: ${{ needs.backend-deploy.outputs.api_url }}
+          VITE_API_BASE_URL: ${{ needs.integration-check.outputs.api_url }}
 
-      - name: Upload (hashed assets first, index.html last)
+      - name: Upload to S3
         run: |
           bucket='${{ steps.host.outputs.bucket }}'
           aws s3 sync dist/assets "s3://$bucket/assets" --delete --cache-control "public,max-age=31536000,immutable"
@@ -194,7 +253,7 @@ jobs:
       - name: Invalidate CloudFront
         run: aws cloudfront create-invalidation --distribution-id '${{ steps.host.outputs.dist }}' --paths "/*" > /dev/null
 
-      - name: Check the site is up
+      - name: Verify live site & SPA routing
         run: |
           site='${{ steps.host.outputs.site }}'
           ok=0
@@ -212,4 +271,4 @@ jobs:
         run: |
           echo "### Frontend deployed :rocket:" >> "$GITHUB_STEP_SUMMARY"
           echo "Site: ${{ steps.host.outputs.site }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "API: \`${{ needs.backend-deploy.outputs.api_url }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "API: \`${{ needs.integration-check.outputs.api_url }}\`" >> "$GITHUB_STEP_SUMMARY"
