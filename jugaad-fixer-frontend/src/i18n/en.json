@@ -85,5 +85,9 @@
   "error.DIAGNOSIS_FAILED": "We couldn't finish the check. Please try again.",
   "report.cost": "Rough cost (estimate only)",
   "report.observations": "Seen in the photo",
-  "report.photos": "Photos"
+  "report.photos": "Photos",
+  "voice.speak": "Speak problem",
+  "voice.listening": "Listening… tap to stop",
+  "voice.listen": "Listen",
+  "voice.stop": "Stop audio"
 }

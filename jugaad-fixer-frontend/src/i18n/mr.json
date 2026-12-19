@@ -85,5 +85,9 @@
   "error.DIAGNOSIS_FAILED": "आम्ही तपासणी पूर्ण करू शकलो नाही. कृपया पुन्हा प्रयत्न करा.",
   "report.cost": "अंदाजे खर्च (फक्त अंदाज)",
   "report.observations": "फोटोमध्ये दिसले",
-  "report.photos": "फोटो"
+  "report.photos": "फोटो",
+  "voice.speak": "बोलून सांगा",
+  "voice.listening": "ऐकत आहोत… थांबवण्यासाठी दाबा",
+  "voice.listen": "ऐका",
+  "voice.stop": "थांबवा"
 }

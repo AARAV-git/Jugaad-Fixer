@@ -85,5 +85,9 @@
   "error.DIAGNOSIS_FAILED": "हम जाँच पूरी नहीं कर सके। कृपया दोबारा कोशिश करें।",
   "report.cost": "अनुमानित खर्च (सिर्फ़ अंदाज़ा)",
   "report.observations": "फोटो में दिखा",
-  "report.photos": "फोटो"
+  "report.photos": "फोटो",
+  "voice.speak": "बोलकर बताएं",
+  "voice.listening": "सुन रहे हैं… रोकने के लिए दबाएं",
+  "voice.listen": "सुनें",
+  "voice.stop": "रोकें"
 }

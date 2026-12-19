@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import ScoreMeter from '../components/ScoreMeter';
 import FixSteps from '../components/FixSteps';
@@ -5,11 +6,15 @@ import BlockedNotice from '../components/BlockedNotice';
 import LoadingState from '../components/LoadingState';
 import { useSession } from '../hooks/useSession';
 import { useT } from '../i18n';
+import { canSpeak, speakText, stopSpeaking } from '../utils/voice';
 
 export default function ResultPage() {
-  const { t } = useT();
+  const { t, language } = useT();
   const navigate = useNavigate();
   const { session, sessionId, diagnosis, safety, restoring } = useSession();
+  const [speaking, setSpeaking] = useState(false);
+
+  useEffect(() => () => stopSpeaking(), []);
 
   if (restoring) return <div className="page"><LoadingState /></div>;
   if (!sessionId) return <Navigate to="/identify" replace />;
@@ -17,6 +22,29 @@ export default function ResultPage() {
 
   const reportAvailable = session?.reportAvailable !== false;
   const reportLink = `/report/${encodeURIComponent(sessionId)}`;
+
+  const toggleSpeak = () => {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+      return;
+    }
+    const title =
+      safety.decision === 'block'
+        ? t('result.blockTitle')
+        : safety.decision === 'allow'
+          ? t('result.allowTitle')
+          : t('result.moreTitle');
+    const extras =
+      safety.decision === 'allow'
+        ? (session?.fixSteps ?? [])
+        : safety.decision === 'need_more_info'
+          ? (session?.followUpQuestions ?? [])
+          : [];
+    const full = [title, safety.reason, `${t('result.fault')}: ${diagnosis.fault}`, ...extras].filter(Boolean).join('. ');
+    setSpeaking(true);
+    speakText(full, language, () => setSpeaking(false));
+  };
 
   return (
     <div className="page">
@@ -68,6 +96,11 @@ export default function ResultPage() {
       )}
 
       <div className="actions">
+        {canSpeak() && (
+          <button type="button" className="btn btn-quiet" onClick={toggleSpeak}>
+            {speaking ? t('voice.stop') : t('voice.listen')}
+          </button>
+        )}
         {safety.decision !== 'block' && reportAvailable && (
           <Link className="btn btn-quiet" to={reportLink}>{t('result.reportCta')}</Link>
         )}
