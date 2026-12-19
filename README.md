@@ -145,14 +145,15 @@ flowchart TB
 
 ## 🔁 CI/CD
 
-Two GitHub Actions pipelines, authenticated to AWS through **OIDC (no access keys stored anywhere)**.
+A unified **7-stage GitHub Actions pipeline** ([`ci-cd.yml`](.github/workflows/ci-cd.yml)), authenticated to AWS through **OIDC (no access keys stored anywhere)**:
 
-| Pipeline | On a pull request | On a push to `main` |
-|---|---|---|
-| **Backend** | Tests, template lint, `sam build` | Tests → build → deploy the SAM stack → seed the database → smoke-test the live API |
-| **Frontend** | Typecheck, tests, build | Typecheck → tests → **contract test against the live backend** → deploy hosting → upload → invalidate cache → verify the site |
-
-The frontend pipeline reads the API URL from the backend's CloudFormation stack, so nothing is copied by hand, and it refuses to release a site whose API client doesn't match the deployed backend.
+1. **Validate Data & SAM** → validates appliance/safety JSON and lints `template.yaml`
+2. **Test Backend & Safety** → runs `pytest` across handlers, pipeline, and 3-language safety rules
+3. **Test & Typecheck Frontend** → runs `tsc --noEmit`, Vitest unit tests, and mock build
+4. **Build Backend (SAM)** → packages Python 3.12 Lambda artifacts
+5. **Deploy Backend & Seed DB** → deploys SAM stack, seeds DynamoDB/S3, and runs live `smoke_test.py`
+6. **Contract Check (Live API)** → runs frontend integration tests against the live API Gateway
+7. **Deploy Frontend (S3 + CloudFront)** → deploys hosting stack, syncs `dist/`, invalidates CloudFront, and verifies SPA routing
 
 ## ✅ What's built, and what isn't
 
@@ -162,23 +163,22 @@ We'd rather show exactly what runs than claim more.
 |---|---|
 | Read the model number from a sticker photo (Textract), with a typed fallback | ✅ built |
 | Photo + symptom diagnosis with confidence and risk scores | ✅ built |
-| Independent safety agent + hard rules + fail-closed behaviour | ✅ built |
-| English, Hindi and Marathi: interface **and** AI answers (text) | ✅ built |
+| Independent safety agent (`temperature=0.0`) + hard rules + appliance risk floors + fail-closed behaviour | ✅ built |
+| English, Hindi and Marathi: interface, AI answers, **and voice input/output** (Web Speech API) | ✅ built |
 | Technician report: WhatsApp-ready text, photos, cost range labelled as an estimate | ✅ built |
 | Async pipeline, polling, refresh-safe sessions | ✅ built |
-| Infrastructure as code, two CI/CD pipelines, 33 backend + 23 frontend tests | ✅ built |
-| **Voice input and output** | ❌ not built |
-| **Video analysis, QR scanning** | ❌ not built |
+| Infrastructure as code, 7-stage CI/CD pipeline, 33 backend + 23 frontend tests | ✅ built |
+| **Video analysis, QR scanning** | ❌ not built (photos + Textract OCR are faster and match Indian appliance stickers) |
 | Any appliance beyond the 3 demo types (geyser, mixer, fan), automatic manual retrieval | ❌ not built: 3 bundled manuals, keyword-searched |
 | Repair-versus-replace and spare-part identification | ❌ not built (no real pricing or parts data, so we didn't invent any) |
 
 ## 🧠 Decisions we made, and why
 
-- **Refusal is a feature, not a failure.** Blocking has three independent layers (rules, a separate agent, fail-closed) because a wrong "go ahead" costs far more than a wrong "call a technician".
+- **Refusal is a feature, not a failure.** Blocking has four independent trustworthiness layers: an independent **Safety Agent** on Amazon Bedrock (`temperature=0.0`, isolated from the diagnosis agent's reasoning), deterministic **word-boundary rules** (`data/safety_rules.json` in English, Hindi, and Marathi), **appliance risk floors**, and **fail-closed** fallback if Bedrock is unavailable.
 - **Rules in code, not in prompts.** A prompt can be argued with. A word-boundary rule list in `data/safety_rules.json` can't, and it's covered by tests in three languages.
 - **Async worker instead of a longer timeout.** Raising limits would only hide the 29-second wall. Decoupling the work from the request removes it.
 - **Honest estimates.** The cost range in the report is a labelled estimate, never a quote.
-- **A contract test in the release path.** The frontend and backend are deployed separately, so the frontend's real API client is tested against the live API before every release.
+- **A contract test in the release path.** The frontend's real API client is tested against the live API before every CloudFront release.
 
 ## 🧪 Quality
 
