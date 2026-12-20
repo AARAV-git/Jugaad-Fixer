@@ -25,7 +25,7 @@
 <p align="center">
   <a href="https://d1o4iqs9620wfi.cloudfront.net"><b>🌐 Live app</b></a> &nbsp;·&nbsp;
   <a href="https://f01r5ontyh.execute-api.ap-southeast-2.amazonaws.com/prod"><b>🔌 Live API</b></a> &nbsp;·&nbsp;
-  <a href="https://REPLACE-WITH-YOUTUBE-LINK"><b>🎬 Demo video (under 3 min)</b></a> &nbsp;·&nbsp;
+  <a href="https://www.youtube.com/watch?v=bXjtgD5EQas"><b>🎬 Demo video (under 3 min)</b></a> &nbsp;·&nbsp;
   <a href="#-how-to-try-it-in-60-seconds"><b>⚡ Try it in 60 seconds</b></a>
 </p>
 
