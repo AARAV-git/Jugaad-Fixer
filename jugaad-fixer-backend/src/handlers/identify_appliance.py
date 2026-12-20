@@ -24,8 +24,9 @@ def lambda_handler(event, context):
     if qr_text:
         candidates.append(qr_text)
 
+    has_image = bool(body.get("image_base64"))
     sticker_key = None
-    if body.get("image_base64"):
+    if has_image:
         data, ctype, ext = responses.read_image(body)
         sticker_key = s3_service.upload_bytes(f"sessions/{session_id}/sticker.{ext}", data, ctype)
         try:
@@ -36,6 +37,8 @@ def lambda_handler(event, context):
 
     custom_type = (body.get("appliance_type") or "").strip().lower()
     if not candidates and not custom_type:
+        if has_image:
+            return responses.respond(200, {"found": False, "candidates": [], "message": language_service.t("not_found", language)})
         raise responses.BadRequest("Send image_base64 (sticker photo), model_number, or appliance_type")
 
     appliance = appliances_repo.find_best(candidates) if candidates else None
