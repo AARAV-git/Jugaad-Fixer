@@ -118,7 +118,7 @@ flowchart TB
     W --> S3P
 ```
 
-**Why the worker Lambda?** API Gateway cuts REST requests off at 29 seconds, but a diagnosis makes three sequential model calls. So `POST /diagnose` only validates and stores the photo, then returns `202`; a worker Lambda runs the agents; the app polls `GET /sessions/{id}`. No request can time out, and double-taps never start a second run.
+**Why the worker Lambda?** API Gateway cuts REST requests off at 29 seconds, but a diagnosis makes it three sequential model calls. So `POST /diagnose` only validates and stores the photo, then returns `202`; a worker Lambda runs the agents; the app polls `GET /sessions/{id}`. No request can time out, and double-taps never start a second run.
 
 ## ☁️ AWS at a glance
 
