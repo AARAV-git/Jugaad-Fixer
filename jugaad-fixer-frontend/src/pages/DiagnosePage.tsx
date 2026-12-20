@@ -77,28 +77,45 @@ export default function DiagnosePage() {
 
   return (
     <div className="page">
-      {appliance && (
-        <p className="chip">{appliance.brand} {appliance.model}</p>
-      )}
-      <h1>{t('diagnose.title')}</h1>
-      {returning && <p className="muted">{t('diagnose.addDetails')}</p>}
+      <div className="page-head">
+        {appliance && (
+          <p className="chip">
+            <span className="chip-dot" aria-hidden="true" />
+            {appliance.brand} {appliance.model}
+          </p>
+        )}
+        <h1>{t('diagnose.title')}</h1>
+        {returning && <p className="muted small">{t('diagnose.addDetails')}</p>}
+      </div>
 
-      <div className="field">
-        <span className="label">{t('diagnose.photoLabel')}</span>
-        <p className="muted small">{t('diagnose.photoHint')}</p>
+      <section className="card">
+        <div className="field">
+          <span className="label">{t('diagnose.photoLabel')}</span>
+          <p className="muted small">{t('diagnose.photoHint')}</p>
+        </div>
         <CameraCapture file={photo} onChange={setPhoto} acceptVideo />
-      </div>
+      </section>
 
-      <SymptomInput value={symptoms} onChange={(v) => { setSymptoms(v); setInvalid(false); }} invalid={invalid} />
+      <section className="card">
+        <SymptomInput value={symptoms} onChange={(v) => { setSymptoms(v); setInvalid(false); }} invalid={invalid} />
+      </section>
 
-      <div className="field">
-        <span className="label">{t('diagnose.languageLabel')}</span>
-        <LanguageSelector />
-      </div>
+      <section className="card card-tight">
+        <div className="field">
+          <span className="label">{t('diagnose.languageLabel')}</span>
+          <LanguageSelector />
+        </div>
+      </section>
 
       {!!error && <ErrorBox error={error} onRetry={submit} />}
 
-      <button className="btn btn-primary btn-wide" onClick={submit}>{t('diagnose.cta')}</button>
+      <button className="btn btn-primary btn-wide btn-lg" onClick={submit}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 2l7 3.5v6c0 5-3.2 9.1-7 10.5-3.8-1.4-7-5.5-7-10.5v-6L12 2z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        {t('diagnose.cta')}
+      </button>
     </div>
   );
 }

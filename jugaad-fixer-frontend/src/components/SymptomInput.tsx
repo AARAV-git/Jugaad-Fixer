@@ -51,7 +51,27 @@ export default function SymptomInput({ value, onChange, disabled, invalid }: Pro
 
   return (
     <div className="field">
-      <label htmlFor="symptoms">{t('diagnose.symptomsLabel')}</label>
+      <div className="field-row">
+        <label htmlFor="symptoms">{t('diagnose.symptomsLabel')}</label>
+        {SpeechCtor && (
+          <button
+            type="button"
+            className={`btn btn-voice ${listening ? 'listening' : 'btn-quiet'}`}
+            disabled={disabled}
+            onClick={toggleVoice}
+          >
+            {listening ? (
+              <span className="rec-dot" aria-hidden="true" />
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+              </svg>
+            )}
+            {listening ? t('voice.listening') : t('voice.speak')}
+          </button>
+        )}
+      </div>
       <textarea
         id="symptoms"
         rows={4}
@@ -61,16 +81,6 @@ export default function SymptomInput({ value, onChange, disabled, invalid }: Pro
         placeholder={t('diagnose.symptomsPlaceholder')}
         onChange={(e) => onChange(e.target.value)}
       />
-      {SpeechCtor && (
-        <button
-          type="button"
-          className={`btn ${listening ? 'btn-primary' : 'btn-quiet'}`}
-          disabled={disabled}
-          onClick={toggleVoice}
-        >
-          {listening ? t('voice.listening') : t('voice.speak')}
-        </button>
-      )}
       {invalid && <p className="field-error">{t('symptoms.required')}</p>}
     </div>
   );
