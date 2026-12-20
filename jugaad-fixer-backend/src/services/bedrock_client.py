@@ -36,6 +36,23 @@ def extract_json(text: str) -> dict:
     return json.loads(cleaned[start:end + 1])
 
 
+FALLBACK_MODELS = ("us.amazon.nova-pro-v1:0", "us.amazon.nova-lite-v1:0")
+
+
 def invoke_json(agent, content) -> dict:
     """content: a string, or a list of Bedrock content blocks (text + images)."""
-    return extract_json(str(agent(content)))
+    try:
+        return extract_json(str(agent(content)))
+    except Exception:
+        from strands import Agent
+        from strands.models import BedrockModel
+
+        sys_prompt = getattr(agent, "system_prompt", "") or ""
+        for fallback_id in FALLBACK_MODELS:
+            try:
+                model = BedrockModel(model_id=fallback_id, region_name=config.BEDROCK_REGION, temperature=0.1, max_tokens=1500)
+                fb = Agent(model=model, system_prompt=sys_prompt, callback_handler=None)
+                return extract_json(str(fb(content)))
+            except Exception:
+                continue
+        raise

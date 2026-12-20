@@ -57,14 +57,20 @@ def extract_with_bedrock(image_bytes: bytes, content_type: str) -> dict:
     )
     fmt = bc._FORMATS.get(content_type, "jpeg")
     client = boto3.client("bedrock-runtime", region_name=config.BEDROCK_REGION)
-    resp = client.converse(
-        modelId=config.VISION_MODEL_ID,
-        system=[{"text": prompt}],
-        messages=[{"role": "user", "content": [
-            {"image": {"format": fmt, "source": {"bytes": image_bytes}}},
-            {"text": "Identify the appliance type, brand, and any model number."},
-        ]}],
-        inferenceConfig={"temperature": 0.0, "maxTokens": 300},
-    )
-    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
-    return bc.extract_json(text)
+    last_err: Exception | None = None
+    for model_id in (config.VISION_MODEL_ID, *bc.FALLBACK_MODELS):
+        try:
+            resp = client.converse(
+                modelId=model_id,
+                system=[{"text": prompt}],
+                messages=[{"role": "user", "content": [
+                    {"image": {"format": fmt, "source": {"bytes": image_bytes}}},
+                    {"text": "Identify the appliance type, brand, and any model number."},
+                ]}],
+                inferenceConfig={"temperature": 0.0, "maxTokens": 300},
+            )
+            text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+            return bc.extract_json(text)
+        except Exception as e:
+            last_err = e
+    raise last_err or RuntimeError("Bedrock vision failed")
