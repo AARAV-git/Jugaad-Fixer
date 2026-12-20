@@ -24,26 +24,48 @@ def lambda_handler(event, context):
     if qr_text:
         candidates.append(qr_text)
 
-    has_image = bool(body.get("image_base64"))
     sticker_key = None
-    if has_image:
+    image_data: tuple[bytes, str] | None = None
+    if body.get("image_base64"):
         data, ctype, ext = responses.read_image(body)
+        image_data = (data, ctype)
         sticker_key = s3_service.upload_bytes(f"sessions/{session_id}/sticker.{ext}", data, ctype)
         try:
             lines = textract_service.extract_lines(data)
             candidates += textract_service.extract_model_candidates(lines)
         except Exception:
-            log.exception("textract failed; falling back to typed model number only")
+            log.exception("textract failed; will try Bedrock Vision fallback")
 
     custom_type = (body.get("appliance_type") or "").strip().lower()
+    custom_brand = (body.get("brand") or "").strip()
+
+    appliance = appliances_repo.find_best(candidates) if candidates else None
+
+    if appliance is None and image_data is not None:
+        try:
+            vision = textract_service.extract_with_bedrock(*image_data)
+            v_models = [str(m).strip() for m in (vision.get("model_numbers") or []) if str(m).strip()]
+            candidates = v_models + candidates
+            if v_models:
+                appliance = appliances_repo.find_best(v_models)
+            if appliance is None and not custom_type:
+                v_type = str(vision.get("appliance_type") or "").strip().lower()
+                if v_type:
+                    custom_type = v_type
+                if not custom_brand:
+                    custom_brand = str(vision.get("brand") or "").strip()
+                if not typed and v_models:
+                    typed = v_models[0]
+        except Exception:
+            log.exception("bedrock sticker fallback failed")
+
     if not candidates and not custom_type:
-        if has_image:
+        if image_data is not None:
             return responses.respond(200, {"found": False, "candidates": [], "message": language_service.t("not_found", language)})
         raise responses.BadRequest("Send image_base64 (sticker photo), model_number, or appliance_type")
 
-    appliance = appliances_repo.find_best(candidates) if candidates else None
     if appliance is None and custom_type:
-        brand = (body.get("brand") or "Generic").strip()
+        brand = custom_brand or "Generic"
         display_model = typed or qr_text or "Standard"
         appliance = Appliance(
             model_number=appliances_repo.normalize_model(display_model) or "CUSTOM",

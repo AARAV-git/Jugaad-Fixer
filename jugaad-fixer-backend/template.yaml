@@ -113,7 +113,7 @@ Resources:
         - DynamoDBCrudPolicy: {TableName: !Ref SessionsTable}
         - Statement:
             - Effect: Allow
-              Action: textract:DetectDocumentText
+              Action: [textract:DetectDocumentText, bedrock:InvokeModel]
               Resource: '*'
       Events:
         Identify:

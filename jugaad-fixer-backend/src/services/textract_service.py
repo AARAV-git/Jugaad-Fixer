@@ -43,3 +43,16 @@ def extract_model_candidates(lines: list[str]) -> list[str]:
             seen.add(key)
             out.append(c)
     return out
+
+
+def extract_with_bedrock(image_bytes: bytes, content_type: str) -> dict:
+    """Fallback when Textract fails or misses curved/angled stickers: read model, brand, and type with Bedrock Vision."""
+    from src.services import bedrock_client as bc
+
+    prompt = (
+        "Read this home appliance sticker or label photo. Reply with JSON only:\n"
+        '{"model_numbers": ["exact model codes seen"], "brand": "brand name or empty", '
+        '"appliance_type": "one of: geyser, mixer, fan, refrigerator, washing_machine, ac, microwave, iron, other, or empty"}'
+    )
+    agent = bc.make_agent(prompt, config.VISION_MODEL_ID, temperature=0.0, max_tokens=300)
+    return bc.invoke_json(agent, [bc.image_block(image_bytes, content_type), {"text": "Extract the model number, brand, and appliance type."}])
