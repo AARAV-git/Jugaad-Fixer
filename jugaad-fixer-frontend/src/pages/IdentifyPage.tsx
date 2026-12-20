@@ -87,11 +87,19 @@ export default function IdentifyPage() {
   if (found?.appliance) {
     return (
       <div className="page">
-        <h1>{t('identify.confirmTitle')}</h1>
+        <div className="page-head">
+          <h1>{t('identify.confirmTitle')}</h1>
+          <p className="muted small">Confirm the detected model details before describing the issue.</p>
+        </div>
         <ApplianceCard appliance={found.appliance} />
         <div className="actions">
-          <button className="btn btn-primary" onClick={confirm}>{t('identify.confirm')}</button>
-          <button className="btn btn-quiet" onClick={reject}>{t('identify.wrong')}</button>
+          <button className="btn btn-primary btn-lg" onClick={confirm}>
+            {t('identify.confirm')}
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 5l7 7-7 7" />
+            </svg>
+          </button>
+          <button className="btn btn-quiet btn-lg" onClick={reject}>{t('identify.wrong')}</button>
         </div>
       </div>
     );
@@ -99,29 +107,46 @@ export default function IdentifyPage() {
 
   return (
     <div className="page">
-      <h1>{t('identify.title')}</h1>
+      <div className="page-head">
+        <h1>{t('identify.title')}</h1>
+        {!manual && <p className="muted">{t('identify.hint')}</p>}
+      </div>
 
       {notFound && (
-        <div className="notice">
-          <strong>{t('identify.notFoundTitle')}</strong>
-          <p>{t('identify.notFoundText')}</p>
+        <div className="notice" role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 8v4.5M12 16v.01" />
+          </svg>
+          <div>
+            <strong>{t('identify.notFoundTitle')}</strong>
+            <p>{t('identify.notFoundText')}</p>
+          </div>
         </div>
       )}
 
       {!manual && (
-        <>
-          <p className="muted">{t('identify.hint')}</p>
+        <section className="card">
           <CameraCapture file={photo} onChange={setPhoto} />
           {!!error && <ErrorBox error={error} onRetry={identifyPhoto} />}
-          <button className="btn btn-primary btn-wide" disabled={!photo} onClick={identifyPhoto}>
+          <button className="btn btn-primary btn-wide btn-lg" disabled={!photo} onClick={identifyPhoto}>
             {t('identify.cta')}
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 5l7 7-7 7" />
+            </svg>
           </button>
-          <button className="link" onClick={() => setManual(true)}>{t('identify.manualLink')}</button>
-        </>
+          <div className="divider-text">or</div>
+          <button className="link" onClick={() => setManual(true)}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h10M4 17h14" />
+            </svg>
+            {t('identify.manualLink')}
+          </button>
+        </section>
       )}
 
       {manual && (
-        <>
+        <section className="card">
           <div className="field">
             <label htmlFor="type">{t('identify.typeLabel')}</label>
             <select id="type" value={applianceType} onChange={(e) => setApplianceType(e.target.value)}>
@@ -150,13 +175,22 @@ export default function IdentifyPage() {
             />
           </div>
           {!!error && <ErrorBox error={error} onRetry={identifyManual} />}
-          <button className="btn btn-primary btn-wide" disabled={!model.trim() && !applianceType} onClick={identifyManual}>
+          <button className="btn btn-primary btn-wide btn-lg" disabled={!model.trim() && !applianceType} onClick={identifyManual}>
             {t('identify.manualCta')}
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
           </button>
+          <div className="divider-text">or</div>
           <button className="link" onClick={() => { setManual(false); setNotFound(false); }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+              <circle cx="12" cy="13" r="3" />
+            </svg>
             {t('identify.title')}
           </button>
-        </>
+        </section>
       )}
     </div>
   );

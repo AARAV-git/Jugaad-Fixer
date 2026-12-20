@@ -54,35 +54,55 @@ export default function ResultPage() {
 
       {safety.decision === 'allow' && (
         <section className="verdict verdict-allow">
-          <svg className="verdict-mark" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9.5" /><path d="M7.5 12.5l3 3 6-6.5" />
-          </svg>
-          <h1>{t('result.allowTitle')}</h1>
-          <p className="verdict-reason">{safety.reason}</p>
+          <div className="verdict-top">
+            <span className="verdict-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2l7 3.5v6c0 5-3.2 9.1-7 10.5-3.8-1.4-7-5.5-7-10.5v-6L12 2z" />
+                <path d="M8.5 12.5l2.5 2.5 4.8-5" />
+              </svg>
+            </span>
+            <div>
+              <span className="verdict-eyebrow">{t('decision.allow')}</span>
+              <h1>{t('result.allowTitle')}</h1>
+            </div>
+          </div>
+          {safety.reason && <p className="verdict-reason">{safety.reason}</p>}
         </section>
       )}
 
       {safety.decision === 'need_more_info' && (
         <section className="verdict verdict-more">
-          <svg className="verdict-mark" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9.5" /><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.4-1.1.9-1.1 1.7M12 17v.01" />
-          </svg>
-          <h1>{t('result.moreTitle')}</h1>
+          <div className="verdict-top">
+            <span className="verdict-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.4-1.1.9-1.1 1.7M12 17v.01" />
+              </svg>
+            </span>
+            <div>
+              <span className="verdict-eyebrow">{t('decision.need_more_info')}</span>
+              <h1>{t('result.moreTitle')}</h1>
+            </div>
+          </div>
           {safety.reason && <p className="verdict-reason">{safety.reason}</p>}
         </section>
       )}
 
       <section className="card">
-        <p className="muted small">{t('result.fault')}</p>
-        <h2 className="fault">{diagnosis.fault}</h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+          <span className="section-label">{t('result.fault')}</span>
+          <h2 className="fault">{diagnosis.fault}</h2>
+        </div>
         <div className="meters">
           <ScoreMeter kind="confidence" label={t('result.confidence')} value={diagnosis.confidence} />
           <ScoreMeter kind="risk" label={t('result.risk')} value={safety.riskScore} />
         </div>
         {!!session?.spareParts?.length && (
-          <div className="report-extra">
-            <p className="muted small">{t('result.spareParts')}</p>
-            <ul className="questions">{session.spareParts.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <div className="report-section">
+            <span className="section-label">{t('result.spareParts')}</span>
+            <div className="part-chips">
+              {session.spareParts.map((p, i) => <span className="part-chip" key={i}>{p}</span>)}
+            </div>
           </div>
         )}
         {session?.repairVsReplaceNote && (
@@ -96,11 +116,11 @@ export default function ResultPage() {
 
       {safety.decision === 'need_more_info' && (
         <section className="card">
-          <p>{t('result.moreIntro')}</p>
+          <h2>{t('result.moreIntro')}</h2>
           <ul className="questions">
             {(session?.followUpQuestions ?? []).map((q, i) => <li key={i}>{q}</li>)}
           </ul>
-          <button className="btn btn-primary btn-wide" onClick={() => navigate('/diagnose')}>
+          <button className="btn btn-primary btn-wide btn-lg" onClick={() => navigate('/diagnose')}>
             {t('result.moreCta')}
           </button>
         </section>
@@ -108,7 +128,11 @@ export default function ResultPage() {
 
       <div className="actions">
         {canSpeak() && (
-          <button type="button" className="btn btn-quiet" onClick={toggleSpeak}>
+          <button type="button" className={`btn ${speaking ? 'btn-primary' : 'btn-quiet'}`} onClick={toggleSpeak}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14" />
+            </svg>
             {speaking ? t('voice.stop') : t('voice.listen')}
           </button>
         )}

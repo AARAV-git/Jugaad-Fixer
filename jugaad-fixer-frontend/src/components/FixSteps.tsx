@@ -10,7 +10,7 @@ export default function FixSteps({ steps }: { steps: string[] }) {
           <li key={i}>{s}</li>
         ))}
       </ol>
-      <p className="note">{t('result.stepsWarn')}</p>
+      <p className="note note-warn">{t('result.stepsWarn')}</p>
     </section>
   );
 }
