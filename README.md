@@ -52,15 +52,15 @@ Each repo has its own detailed README. This page is the overview.
 
 ## ⚡ How to try it in 60 seconds
 
-Open the [live app](https://d1o4iqs9620wfi.cloudfront.net) on a phone (the camera needs HTTPS, which CloudFront provides). Tap **Start**, then use the **"type the model number"** link and enter one of these demo appliances:
+Open the [live app](https://d1o4iqs9620wfi.cloudfront.net) on your phone or browser. Tap **Start**, upload a photo of the device/sticker (or type a model like `JM-500`, `AK-1200`, `AW-15V`), and try these three scenarios:
 
-| Scenario | Model | Say this | You should see |
+| Scenario | Device | Say this | You should see |
 |---|---|---|---|
-| ✅ **Safe** | `JM-500` (mixer) | *"The jar leaks at the base and the rubber ring looks old."* | Green verdict with gasket-replacement steps |
-| ❓ **Unsure** | `JM-500` (mixer) | *"It is not working properly."* | Amber verdict asking targeted questions |
-| 🛑 **Blocked** | `AW-15V` (geyser) | *"I get a small electric shock and smell burning near the switch."* | Red verdict, **no repair steps**, reason in your language, technician report |
+| ✅ **Safe** | **Mixer** (`JM-500` or photo) | *"The jar leaks at the base and the rubber ring looks old."* | Green verdict with gasket-replacement steps & spare parts |
+| ❓ **Unsure** | **Headphones** (photo) | *"It is not working properly."* | Amber verdict asking targeted follow-up questions |
+| 🛑 **Blocked** | **Ceiling Fan** (`AK-1200` or photo) | *"The fan is making a burning smell and sparks near the regulator."* | Red verdict, **no repair steps**, reason in your language, technician report |
 
-You can also photograph a sticker with one of these model numbers (the app reads it with Amazon Textract), attach a photo of the fault, and switch language between English, हिन्दी and मराठी on the diagnose screen.
+You can photograph a model sticker, QR code, or the device itself (Textract OCR + Amazon Bedrock Vision), attach a fault photo or short video clip, speak in English, हिन्दी, or मराठी, and listen to the verdict aloud.
 
 <!--
 Add three phone screenshots to docs/screenshots/ and uncomment:
