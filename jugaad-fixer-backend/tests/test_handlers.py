@@ -116,6 +116,27 @@ def test_identify_needs_input(aws):
     assert call(identify_appliance, {})[0] == 400
 
 
+def test_identify_sticker_textract_failure_returns_found_false(aws, monkeypatch):
+    def boom(_data):
+        raise RuntimeError("textract unavailable")
+    monkeypatch.setattr(identify_appliance.textract_service, "extract_lines", boom)
+    status, body, _ = call(identify_appliance, {**PHOTO, "language": "en"})
+    assert status == 200 and body["found"] is False and body["candidates"] == [] and body["message"]
+
+
+def test_identify_sticker_no_candidates_returns_found_false(aws, monkeypatch):
+    monkeypatch.setattr(identify_appliance.textract_service, "extract_lines", lambda _data: ["Made in India"])
+    status, body, _ = call(identify_appliance, {**PHOTO, "language": "hi"})
+    assert status == 200 and body["found"] is False and body["candidates"] == [] and body["message"]
+
+
+def test_identify_sticker_matches_model_from_textract(aws, monkeypatch):
+    monkeypatch.setattr(identify_appliance.textract_service, "extract_lines",
+                        lambda _data: ["JugaadMix", "Model No: JM-500"])
+    status, body, _ = call(identify_appliance, {**PHOTO, "language": "en"})
+    assert status == 200 and body["found"] is True and body["appliance"]["model"] == "JM-500"
+
+
 # ---------------------------------------------------------------- async diagnose
 def test_diagnose_returns_202_then_polling_gets_the_result(aws, scenario, invocations):
     sid = identify()
