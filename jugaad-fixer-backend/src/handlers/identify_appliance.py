@@ -9,6 +9,20 @@ from src.services import language_service, s3_service, textract_service
 
 log = logging.getLogger(__name__)
 
+TYPE_ALIASES = {
+    "ceiling fan": "fan",
+    "ceiling_fan": "fan",
+    "table fan": "fan",
+    "pedestal fan": "fan",
+    "fan": "fan",
+    "water heater": "geyser",
+    "geyser": "geyser",
+    "mixer grinder": "mixer",
+    "mixer": "mixer",
+}
+
+BUNDLED_MANUALS = {"fan": "fan.md", "geyser": "geyser.md", "mixer": "mixer.md"}
+
 
 @responses.handle
 def lambda_handler(event, context):
@@ -36,10 +50,12 @@ def lambda_handler(event, context):
         except Exception:
             log.exception("textract failed; will try Bedrock Vision fallback")
 
-    custom_type = (body.get("appliance_type") or "").strip().lower()
+    custom_type = TYPE_ALIASES.get((body.get("appliance_type") or "").strip().lower(), (body.get("appliance_type") or "").strip().lower())
     custom_brand = (body.get("brand") or "").strip()
 
     appliance = appliances_repo.find_best(candidates) if candidates else None
+    if appliance is None and typed.lower() in TYPE_ALIASES:
+        custom_type = TYPE_ALIASES[typed.lower()]
 
     if appliance is None and image_data is not None:
         try:
@@ -50,8 +66,8 @@ def lambda_handler(event, context):
                 appliance = appliances_repo.find_best(v_models)
             if appliance is None and not custom_type:
                 v_type = str(vision.get("appliance_type") or "").strip().lower()
-                if v_type:
-                    custom_type = v_type
+                if v_type and v_type != "empty":
+                    custom_type = TYPE_ALIASES.get(v_type, v_type)
                 elif v_models or qr_text or candidates:
                     custom_type = "other"
                 if not custom_brand:
@@ -76,7 +92,7 @@ def lambda_handler(event, context):
             display_model=display_model,
             brand=brand,
             appliance_type=custom_type,
-            manual_file="",
+            manual_file=BUNDLED_MANUALS.get(custom_type, ""),
         )
     if appliance is None:
         return responses.respond(200, {"found": False, "candidates": candidates[:8], "message": language_service.t("not_found", language)})
