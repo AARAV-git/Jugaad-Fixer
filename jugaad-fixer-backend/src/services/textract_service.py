@@ -47,6 +47,7 @@ def extract_model_candidates(lines: list[str]) -> list[str]:
 
 def extract_with_bedrock(image_bytes: bytes, content_type: str) -> dict:
     """Fallback when Textract fails or misses curved/angled stickers: read model, brand, and type with Bedrock Vision."""
+    import boto3
     from src.services import bedrock_client as bc
 
     prompt = (
@@ -54,5 +55,16 @@ def extract_with_bedrock(image_bytes: bytes, content_type: str) -> dict:
         '{"model_numbers": ["exact model/serial/QR codes seen, or empty list"], "brand": "brand name or empty", '
         '"appliance_type": "one of: geyser, mixer, fan, refrigerator, washing_machine, ac, microwave, iron, headphones, speaker, tv, laptop, other"}'
     )
-    agent = bc.make_agent(prompt, config.VISION_MODEL_ID, temperature=0.0, max_tokens=300)
-    return bc.invoke_json(agent, [bc.image_block(image_bytes, content_type), {"text": "Identify the appliance type, brand, and any model number."}])
+    fmt = bc._FORMATS.get(content_type, "jpeg")
+    client = boto3.client("bedrock-runtime", region_name=config.BEDROCK_REGION)
+    resp = client.converse(
+        modelId=config.VISION_MODEL_ID,
+        system=[{"text": prompt}],
+        messages=[{"role": "user", "content": [
+            {"image": {"format": fmt, "source": {"bytes": image_bytes}}},
+            {"text": "Identify the appliance type, brand, and any model number."},
+        ]}],
+        inferenceConfig={"temperature": 0.0, "maxTokens": 300},
+    )
+    text = "".join(b.get("text", "") for b in resp["output"]["message"]["content"])
+    return bc.extract_json(text)
