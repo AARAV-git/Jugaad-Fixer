@@ -50,9 +50,9 @@ def extract_with_bedrock(image_bytes: bytes, content_type: str) -> dict:
     from src.services import bedrock_client as bc
 
     prompt = (
-        "Read this home appliance sticker or label photo. Reply with JSON only:\n"
-        '{"model_numbers": ["exact model codes seen"], "brand": "brand name or empty", '
-        '"appliance_type": "one of: geyser, mixer, fan, refrigerator, washing_machine, ac, microwave, iron, other, or empty"}'
+        "Read this product/appliance sticker, label, or QR code photo. Reply with JSON only:\n"
+        '{"model_numbers": ["exact model/serial/QR codes seen"], "brand": "brand name or empty", '
+        '"appliance_type": "short type like geyser, mixer, fan, refrigerator, washing_machine, ac, microwave, iron, headphones, speaker, tv, laptop, or other"}'
     )
     agent = bc.make_agent(prompt, config.VISION_MODEL_ID, temperature=0.0, max_tokens=300)
     return bc.invoke_json(agent, [bc.image_block(image_bytes, content_type), {"text": "Extract the model number, brand, and appliance type."}])

@@ -52,12 +52,16 @@ def lambda_handler(event, context):
                 v_type = str(vision.get("appliance_type") or "").strip().lower()
                 if v_type:
                     custom_type = v_type
+                elif v_models or qr_text or candidates:
+                    custom_type = "other"
                 if not custom_brand:
                     custom_brand = str(vision.get("brand") or "").strip()
                 if not typed and v_models:
                     typed = v_models[0]
         except Exception:
             log.exception("bedrock sticker fallback failed")
+            if not custom_type and (qr_text or candidates):
+                custom_type = "other"
 
     if not candidates and not custom_type:
         if image_data is not None:

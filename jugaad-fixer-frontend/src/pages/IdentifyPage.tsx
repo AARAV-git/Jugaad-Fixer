@@ -12,7 +12,10 @@ import { useT } from '../i18n';
 import { scanQrFromFile } from '../utils/media';
 import type { IdentifyResponse } from '../types';
 
-const APPLIANCE_TYPES = ['geyser', 'mixer', 'fan', 'refrigerator', 'washing_machine', 'ac', 'microwave', 'iron', 'other'];
+const APPLIANCE_TYPES = [
+  'geyser', 'mixer', 'fan', 'refrigerator', 'washing_machine', 'ac', 'microwave', 'iron',
+  'headphones', 'speaker', 'tv', 'laptop', 'other',
+];
 
 export default function IdentifyPage() {
   const { t } = useT();
@@ -35,6 +38,7 @@ export default function IdentifyPage() {
       setFound(res);
       setNotFound(false);
     } else {
+      if (res.candidates?.length && !model.trim()) setModel(res.candidates[0]);
       setNotFound(true);
       setManual(true);
     }
